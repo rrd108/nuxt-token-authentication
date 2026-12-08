@@ -37,14 +37,24 @@ export interface ModuleOptions {
   /** Column of `authTable` holding legacy tokens. Default: `'token'` */
   tokenField?: string
 
+  /**
+   * Columns of `authTable` left out of `event.context.auth.user`. `password` and
+   * `tokenField` are always removed. Default: `['password']`
+   */
+  hiddenUserColumns?: string[]
+
   /** Limit failed authentication attempts per client IP */
   rateLimiting?: {
     enabled: boolean
     maxAttempts: number
     decayMinutes: number
   }
-  /** Trust `X-Forwarded-For` / `X-Forwarded-Host` (only behind a proxy that sets them). Default: `false` */
-  trustProxy?: boolean
+  /**
+   * Behind reverse proxies: `true` for one proxy, or the number of proxies. The client IP is
+   * then read from `X-Forwarded-For`, counted from the right (entries added by your proxies),
+   * and the host from `X-Forwarded-Host`. Default: `false`
+   */
+  trustProxy?: boolean | number
 
   /** Where to read the token from: the header, an httpOnly cookie, or both. Default: `'token'` */
   sessionGuard?: 'token' | 'session' | 'both'
@@ -76,6 +86,8 @@ export const defaultOptions: ModuleOptions = {
   // which concatenates arrays, so ['*'] would be added to every user-defined list.
   legacyTokens: true,
   tokenField: 'token',
+  // defu merges a user-defined list with this one, so 'password' always stays hidden
+  hiddenUserColumns: ['password'],
   rateLimiting: {
     enabled: true,
     maxAttempts: 5,

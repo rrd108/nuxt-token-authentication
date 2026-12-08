@@ -12,9 +12,9 @@ const now = () => Math.floor(Date.now() / 1000)
 beforeAll(async () => {
   await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
   await db.sql`DROP TABLE IF EXISTS users`
-  await db.sql`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password TEXT, token TEXT)`
-  await db.sql`INSERT INTO users VALUES (1, 'Gauranga', 'g@example.com', 'secret-hash', 'legacy-token-1')`
-  await db.sql`INSERT INTO users VALUES (2, 'Nitai', 'n@example.com', 'secret-hash', NULL)`
+  await db.sql`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password TEXT, token TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`
+  await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (1, 'Gauranga', 'g@example.com', 'secret-hash', 'legacy-token-1')`
+  await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (2, 'Nitai', 'n@example.com', 'secret-hash', NULL)`
 })
 afterAll(async () => {
   await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
@@ -47,6 +47,42 @@ describe('tokens', async () => {
       expect(res.body).toMatchObject({ via: 'header', legacy: false })
     })
 
+    it('hides password, the legacy token column and hiddenUserColumns from the user', async () => {
+      const { body: tokens } = await login()
+      const fresh = await request('GET', '/api/me', withToken(tokens.token))
+      const legacy = await request('GET', '/api/me', withToken('legacy-token-1'))
+      for (const res of [fresh, legacy]) {
+        expect(res.body.user).toHaveProperty('name')
+        for (const column of ['password', 'token', 'email'])
+          expect(res.body.user, column).not.toHaveProperty(column)
+      }
+    })
+
+    it('does not let a deleted user\'s tokens in when a new user gets the same id', async () => {
+      await db.sql`INSERT INTO users (id, name, created_at) VALUES (5, 'Deleted', '2026-01-01 10:00:00')`
+      const { body: tokens } = await login({ userId: 5 })
+      expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(200)
+
+      // sqlite gives the highest deleted id to the next new user
+      await db.sql`DELETE FROM users WHERE id = 5`
+      await db.sql`INSERT INTO users (id, name, created_at) VALUES (5, 'Newcomer', '2026-02-01 10:00:00')`
+
+      expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(401)
+      const refresh = await request('POST', '/api/refresh', {
+        body: { refreshToken: tokens.refreshToken },
+      })
+      expect(refresh.status).toBe(401)
+      await db.sql`DELETE FROM users WHERE id = 5`
+    })
+
+    it('refuses to create a token for an unknown user', async () => {
+      const res = await request('POST', '/api/login', {
+        body: { userId: 999 },
+      })
+      expect(res.status).toBe(500)
+      expect(await db.sql`SELECT * FROM personal_access_tokens WHERE user_id = '999'`).toMatchObject({ rows: [] })
+    })
+
     it('stores only the SHA-256 hash of the token', async () => {
       const { body: tokens } = await login()
       const hash = createHash('sha256').update(tokens.token).digest('hex')
@@ -77,7 +113,7 @@ describe('tokens', async () => {
     })
 
     it('rejects a token whose user was deleted', async () => {
-      await db.sql`INSERT INTO users VALUES (3, 'Temp', 't@example.com', 'x', NULL)`
+      await db.sql`INSERT INTO users (id, name, email, password) VALUES (3, 'Temp', 't@example.com', 'x')`
       const { body: tokens } = await login({ userId: 3 })
       await db.sql`DELETE FROM users WHERE id = 3`
       expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(401)

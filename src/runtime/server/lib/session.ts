@@ -53,8 +53,11 @@ export function assertSameOrigin(event: H3Event) {
     catch {
       throw csrfError()
     }
-    if (originHost !== getRequestHost(event, { xForwardedHost: useAuthOptions().trustProxy }))
+    if (originHost !== getRequestHost(event, {
+      xForwardedHost: Boolean(useAuthOptions().trustProxy),
+    })) {
       throw csrfError()
+    }
     return
   }
 

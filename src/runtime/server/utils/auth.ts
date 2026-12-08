@@ -3,7 +3,7 @@ import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
-import { findToken, isExpired, issueTokens, tokenCan } from '../lib/tokens'
+import { findToken, findUser, isExpired, issuedFor, issueTokens, tokenCan } from '../lib/tokens'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -33,7 +33,11 @@ export const refreshToken = (plainRefreshToken: string): Promise<IssuedTokens> =
     const row = plainRefreshToken
       ? await findToken(db, plainRefreshToken, 'refresh')
       : undefined
-    if (!row || isExpired(row))
+    const user = row && !isExpired(row)
+      ? await findUser(db, row.userId)
+      : undefined
+    // Unknown, expired, user deleted, or a new user who got a deleted user's id
+    if (!row || !user || !issuedFor(row, user))
       throw createError({ statusCode: 401, statusMessage: 'Invalid refresh token' })
 
     await db.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE id = ${row.id}`

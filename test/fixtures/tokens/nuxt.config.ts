@@ -7,6 +7,7 @@ export default defineNuxtConfig({
     noAuthRoutes: ['POST:/api/login', 'POST:/api/refresh'],
     tokenAbilities: ['read', 'write'],
     sessionGuard: 'both',
+    hiddenUserColumns: ['email'],
     rateLimiting: { enabled: false, maxAttempts: 5, decayMinutes: 1 },
     connector: {
       name: 'sqlite',

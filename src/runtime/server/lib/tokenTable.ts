@@ -15,6 +15,7 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
     await db.sql`CREATE TABLE IF NOT EXISTS {${table}} (
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL,
+      user_created_at VARCHAR(64) NULL,
       name VARCHAR(255) NOT NULL,
       token CHAR(64) NOT NULL UNIQUE,
       type VARCHAR(16) NOT NULL DEFAULT 'access',
@@ -31,6 +32,7 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
     await db.sql`CREATE TABLE IF NOT EXISTS {${table}} (
       id BIGSERIAL PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL,
+      user_created_at VARCHAR(64),
       name VARCHAR(255) NOT NULL,
       token CHAR(64) NOT NULL UNIQUE,
       type VARCHAR(16) NOT NULL DEFAULT 'access',
@@ -46,6 +48,7 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
   await db.sql`CREATE TABLE IF NOT EXISTS {${table}} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL,
+    user_created_at TEXT,
     name TEXT NOT NULL,
     token TEXT NOT NULL UNIQUE,
     type TEXT NOT NULL DEFAULT 'access',

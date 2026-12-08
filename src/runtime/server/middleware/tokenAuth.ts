@@ -5,7 +5,7 @@ import { createError, defineEventHandler, getCookie, getHeader } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { assertNotRateLimited, recordFailedAttempt } from '../lib/rateLimit'
 import { assertSameOrigin, sessionCookieName } from '../lib/session'
-import { findToken, isExpired } from '../lib/tokens'
+import { findToken, findUser, isExpired, issuedFor } from '../lib/tokens'
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -45,9 +45,15 @@ const readCredentials = (event: H3Event): { token: string, via: AuthContext['via
   }
 }
 
-const withoutPassword = (user: Record<string, unknown>) => {
-  const { password: _password, ...rest } = user
-  return rest
+/** The user row without secret columns (password, legacy token, `hiddenUserColumns`) */
+const publicUser = (user: Record<string, unknown>) => {
+  const { hiddenUserColumns, tokenField } = useAuthOptions()
+  const hidden = new Set([
+    'password',
+    tokenField,
+    ...(hiddenUserColumns ?? []),
+  ])
+  return Object.fromEntries(Object.entries(user).filter(([column]) => !hidden.has(column)))
 }
 
 type Lookup
@@ -55,10 +61,21 @@ type Lookup
     | { result: 'expired' }
     | { result: 'unknown' }
 
+let legacyWarningShown = false
+
+const warnLegacyLookupFailed = (error: unknown) => {
+  if (legacyWarningShown)
+    return
+  legacyWarningShown = true
+  const { authTable, tokenField } = useAuthOptions()
+  console.warn(`[nuxt-token-authentication] Legacy token lookup in "${authTable}.${tokenField}" failed. If you do not use legacy tokens, set \`legacyTokens: false\`.`, error)
+}
+
 async function lookup(db: Database, token: string): Promise<Lookup> {
   const options = useAuthOptions()
 
   let row: Awaited<ReturnType<typeof findToken>>
+  let tokenTableError: unknown
   try {
     row = await findToken(db, token, 'access')
   }
@@ -66,14 +83,16 @@ async function lookup(db: Database, token: string): Promise<Lookup> {
     // Token table missing or unreadable: legacy tokens can still authenticate
     if (!options.legacyTokens)
       throw error
+    tokenTableError = error
   }
 
   if (row) {
     if (isExpired(row))
       return { result: 'expired' }
 
-    const { rows } = await db.sql`SELECT * FROM {${options.authTable}} WHERE id = ${row.userId} LIMIT 1`
-    if (!rows?.[0])
+    const user = await findUser(db, row.userId)
+    // Deleted user, or a new user who got a deleted user's id
+    if (!user || !issuedFor(row, user))
       return { result: 'unknown' }
 
     // Throttled so a busy client does not write on every request
@@ -82,7 +101,7 @@ async function lookup(db: Database, token: string): Promise<Lookup> {
 
     return {
       result: 'ok',
-      user: rows[0],
+      user,
       tokenId: row.id,
       abilities: row.abilities,
     }
@@ -90,7 +109,18 @@ async function lookup(db: Database, token: string): Promise<Lookup> {
 
   // Tokens stored in plain text in the users table (1.x style). No expiry, every ability.
   if (options.legacyTokens) {
-    const { rows } = await db.sql`SELECT * FROM {${options.authTable}} WHERE {${options.tokenField}} = ${token} LIMIT 1`
+    let rows: Record<string, unknown>[] | undefined
+    try {
+      ({ rows } = await db.sql`SELECT * FROM {${options.authTable}} WHERE {${options.tokenField}} = ${token} LIMIT 1`)
+    }
+    catch (error) {
+      // Both lookups failed: probably the connection, let the caller reconnect
+      if (tokenTableError)
+        throw error
+      // Only this one failed: most likely there is no `tokenField` column. Treat the
+      // token as unknown so it is still rate limited, instead of failing the request.
+      warnLegacyLookupFailed(error)
+    }
     if (rows?.[0]) {
       return {
         result: 'ok',
@@ -141,7 +171,7 @@ export default defineEventHandler(async (event) => {
   }
 
   event.context.auth = {
-    user: withoutPassword(found.user),
+    user: publicUser(found.user),
     abilities: found.abilities,
     tokenId: found.tokenId,
     via: credentials.via,

@@ -46,6 +46,7 @@ Stores access and refresh tokens, similar to Laravel Sanctum. The module creates
 CREATE TABLE personal_access_tokens (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,
+  user_created_at TEXT,
   name TEXT NOT NULL,
   token TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL DEFAULT 'access',
@@ -61,6 +62,7 @@ CREATE INDEX personal_access_tokens_user_id ON personal_access_tokens (user_id);
 
 - `id`: Primary key
 - `user_id`: `id` of the user in `authTable` (stored as text, so any id type works)
+- `user_created_at`: the user's `created_at` when the token was issued. Tokens whose value no longer matches (the user was deleted and the id reused) are rejected. `NULL` when `authTable` has no `created_at` column.
 - `name`: Label of the token, e.g. a device name
 - `token`: SHA-256 hash of the token. The plain token is never stored.
 - `type`: `access` or `refresh`. Refresh tokens are rejected as access tokens.

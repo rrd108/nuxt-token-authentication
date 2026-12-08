@@ -61,8 +61,9 @@ All options, with their defaults:
 | `tokenAbilities` | `['*']` | Abilities of new tokens. `'*'` grants every ability. |
 | `legacyTokens` | `true` | Also accept plain-text tokens from `authTable.tokenField` (1.x style). |
 | `tokenField` | `'token'` | Column holding legacy tokens. |
+| `hiddenUserColumns` | `['password']` | Columns left out of `event.context.auth.user`. `password` and `tokenField` are always left out. |
 | `rateLimiting` | `{ enabled: true, maxAttempts: 5, decayMinutes: 1 }` | Failed attempts per client IP before answering `429`. |
-| `trustProxy` | `false` | Trust `X-Forwarded-For` / `X-Forwarded-Host`. Only enable behind a proxy that sets them. |
+| `trustProxy` | `false` | Behind reverse proxies: `true` for one proxy, or the number of proxies. The client IP is then read from `X-Forwarded-For`. Only enable it if your proxies set that header. |
 | `sessionGuard` | `'token'` | Read the token from the header (`'token'`), the session cookie (`'session'`) or both (`'both'`). |
 | `sessionCookie` | `{ name: 'auth_token', sameSite: 'lax', secure: true }` | Session cookie settings. The cookie is always `httpOnly`. |
 | `csrfProtection` | `true` | Reject cross-site `POST`/`PUT`/`PATCH`/`DELETE` requests authenticated by the cookie. |
@@ -80,7 +81,7 @@ Only `tokenHeader` and `prefix` are exposed to the client, at `useRuntimeConfig(
 >
 > Tokens stored in your users table keep working (`legacyTokens: true`), but they never expire and have every ability. Issue new tokens with `createToken` on the next login, then set `legacyTokens: false`.
 >
-> Rate limiting is now active (it was an option without effect in 1.x). **Behind a reverse proxy** (nginx, a load balancer, ...) every request comes from the proxy's IP, so set `trustProxy: true` if the proxy sets `X-Forwarded-For`, or a few bad tokens from anyone block all your users. The module logs a warning when it sees this header while `trustProxy` is off.
+> Rate limiting is now active (it was an option without effect in 1.x). **Behind a reverse proxy** (nginx, a load balancer, ...) every request comes from the proxy's IP, so set `trustProxy: true` (or the number of proxies, e.g. `2` for a CDN in front of nginx) if the proxies set `X-Forwarded-For`, or a few bad tokens from anyone block all your users. The module logs a warning when it sees this header while `trustProxy` is off.
 >
 > `bcrypt` is no longer installed with the module (it never used it). If your login route imports it, add it to your app: `yarn add bcrypt`.
 
@@ -139,13 +140,17 @@ These are auto-imported in your server code:
 | `createToken(userId, { name?, abilities?, expiresIn?, refresh? })` | Issue an access token and, unless `refresh: false`, a refresh token. The plain tokens are only returned now; the database stores their hashes. |
 | `refreshToken(refreshToken)` | Exchange a refresh token for a new pair. The used refresh token is revoked. Throws `401` if it is invalid or expired. |
 | `revokeToken(event)` | Log out: revoke the token used for this request and clear the session cookie. |
-| `revokeAllTokens(userId)` | Revoke every token of a user, e.g. after a password change. |
+| `revokeAllTokens(userId)` | Revoke every token of a user, e.g. after a password change, or **when you delete the user**. |
 | `requireAbility(event, ability)` | Throw `403` unless the request's token has the ability. |
 | `tokenHasAbility(event, ability)` | The same check, returning a boolean. |
 | `setAuthCookie(event, tokens)` / `clearAuthCookie(event)` | Store or remove the access token in the session cookie. |
 | `pruneExpiredTokens()` | Delete expired tokens. Expired tokens of a user are also removed whenever they get a new one. |
 
-On authenticated requests, `event.context.auth` holds `{ user, abilities, tokenId, via, legacy }`. `user` is the row from `authTable`, without its `password` column.
+On authenticated requests, `event.context.auth` holds `{ user, abilities, tokenId, via, legacy }`. `user` is the row from `authTable`, without `password`, the legacy `tokenField` column and the columns in `hiddenUserColumns`. Add any other secret column (2FA secrets, reset tokens, ...) to `hiddenUserColumns` before returning `user` to the client.
+
+### Deleting users
+
+Call `revokeAllTokens(user.id)` when you delete a user. SQLite gives a deleted user's id to the next new user (unless the id column is `AUTOINCREMENT`), and tokens point to user ids. If your users table has a `created_at` column, the module also notices that a token belongs to an earlier user with the same id and rejects it; without that column, only `revokeAllTokens` protects you.
 
 ### Refresh tokens
 
@@ -190,7 +195,7 @@ Because browsers attach cookies to cross-site requests too, `csrfProtection` (on
 A client IP that sends `maxAttempts` unknown tokens within `decayMinutes` gets `429 Too Many Requests` (with `Retry-After`) until the window ends. Requests without a token and expired tokens are not counted.
 The counters live in Nitro storage, in memory by default. With several server instances, mount a shared driver (e.g. Redis) in `nitro.storage`.
 
-Behind a reverse proxy, set `trustProxy: true` so the client IP is read from `X-Forwarded-For`; otherwise all clients share the proxy's IP and block each other.
+Behind a reverse proxy, set `trustProxy: true` (one proxy) or the number of proxies, so the client IP is read from `X-Forwarded-For`; otherwise all clients share the proxy's IP and block each other. The header is read **from the right**: each proxy appends the address it received the request from, while the entries on the left come from the client and can be forged. Expired counters are removed from the storage once a minute.
 The limit is approximate: requests arriving at the same moment can each get through before the counter is updated. Tokens created by `createToken` (256 random bits) cannot be guessed anyway; the limit mostly protects legacy tokens.
 
 ## Implementing Route Access Control

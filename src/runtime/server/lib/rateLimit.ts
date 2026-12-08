@@ -11,18 +11,38 @@ interface Attempts {
   resetAt: number // ms
 }
 
-const storageKey = (ip: string) => `nuxt-token-authentication:rate-limit:${ip.replace(/[^\w-]/g, '_')}`
+const PREFIX = 'nuxt-token-authentication:rate-limit'
+const storageKey = (ip: string) => `${PREFIX}:${ip.replace(/[^\w-]/g, '_')}`
 
 let proxyWarningShown = false
 
-const clientIp = (event: H3Event) => {
+/**
+ * The client IP. Behind `trustProxy` proxies it is read from X-Forwarded-For
+ * **counted from the right**: each proxy appends the address it received the request
+ * from, so the rightmost entries are written by our proxies, while everything to their
+ * left was sent by the client and can be forged.
+ */
+export const clientIp = (event: H3Event): string | undefined => {
   const { trustProxy } = useAuthOptions()
-  // Behind a proxy every client has the proxy's IP, so one client's failures would block everyone
-  if (!trustProxy && !proxyWarningShown && getHeader(event, 'x-forwarded-for')) {
-    proxyWarningShown = true
-    console.warn('[nuxt-token-authentication] Requests carry X-Forwarded-For but `trustProxy` is false: rate limiting counts all clients behind the proxy as one IP. Set `trustProxy: true` if your proxy sets this header.')
+  const forwardedFor = getHeader(event, 'x-forwarded-for')
+
+  if (!trustProxy) {
+    // Behind a proxy every client has the proxy's IP, so one client's failures would block everyone
+    if (forwardedFor && !proxyWarningShown) {
+      proxyWarningShown = true
+      console.warn('[nuxt-token-authentication] Requests carry X-Forwarded-For but `trustProxy` is off: rate limiting counts all clients behind the proxy as one IP. Set `trustProxy: true` (or the number of proxies) if your proxies set this header.')
+    }
+    return getRequestIP(event)
   }
-  return getRequestIP(event, { xForwardedFor: trustProxy })
+
+  const hops = trustProxy === true
+    ? 1
+    : Math.max(1, Math.floor(Number(trustProxy)))
+  const entries = (forwardedFor ?? '').split(',').map(entry => entry.trim()).filter(Boolean)
+  if (entries.length === 0)
+    return getRequestIP(event)
+  // With fewer entries than proxies, the leftmost one is the best we have
+  return entries[Math.max(0, entries.length - hops)]
 }
 
 /** Throws 429 when the client has too many failed attempts in the current window. */
@@ -42,6 +62,21 @@ export async function assertNotRateLimited(event: H3Event) {
   }
 }
 
+let lastSweep = 0
+
+/** Removes expired windows, at most once a minute, so the store does not grow forever. */
+async function sweepExpired() {
+  if (Date.now() - lastSweep < 60_000)
+    return
+  lastSweep = Date.now()
+  const storage = useStorage()
+  for (const key of await storage.getKeys(PREFIX)) {
+    const attempts = await storage.getItem<Attempts>(key)
+    if (!attempts || attempts.resetAt <= Date.now())
+      await storage.removeItem(key)
+  }
+}
+
 /** Counts a request whose token matched nothing. */
 export async function recordFailedAttempt(event: H3Event) {
   const { rateLimiting } = useAuthOptions()
@@ -55,5 +90,9 @@ export async function recordFailedAttempt(event: H3Event) {
   const next: Attempts = attempts && attempts.resetAt > Date.now()
     ? { count: attempts.count + 1, resetAt: attempts.resetAt }
     : { count: 1, resetAt: Date.now() + rateLimiting.decayMinutes * 60_000 }
-  await storage.setItem(key, next)
+  // `ttl` (seconds) lets drivers that support it (e.g. redis) expire the key themselves
+  await storage.setItem(key, next, {
+    ttl: Math.ceil((next.resetAt - Date.now()) / 1000),
+  })
+  await sweepExpired()
 }
