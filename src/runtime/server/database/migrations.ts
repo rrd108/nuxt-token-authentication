@@ -1,5 +1,6 @@
 import type { Database } from 'db0'
 import type { ModuleOptions } from '../../../module'
+import { ensureTokenTable } from '../lib/tokenTable'
 
 export interface Migration {
   version: number
@@ -15,33 +16,15 @@ export interface MigrationRecord {
   executed_at: string
 }
 
-// Migration 1: Create personal_access_tokens table
+// Migration 1: Create the token table (same definition the module uses at runtime)
 const createPersonalAccessTokensTable: Migration = {
   version: 1,
   name: 'create_personal_access_tokens_table',
-  up: async (db: Database) => {
-    await db.sql`
-      CREATE TABLE IF NOT EXISTS personal_access_tokens (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        tokenable_type TEXT NOT NULL,
-        tokenable_id INTEGER NOT NULL,
-        name TEXT NOT NULL,
-        token TEXT UNIQUE NOT NULL,
-        abilities TEXT,
-        last_used_at TIMESTAMP,
-        expires_at TIMESTAMP,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `
-
-    // Create indexes for better performance
-    await db.sql`CREATE INDEX IF NOT EXISTS idx_personal_access_tokens_tokenable ON personal_access_tokens(tokenable_type, tokenable_id)`
-    await db.sql`CREATE INDEX IF NOT EXISTS idx_personal_access_tokens_token ON personal_access_tokens(token)`
-    await db.sql`CREATE INDEX IF NOT EXISTS idx_personal_access_tokens_expires ON personal_access_tokens(expires_at)`
+  up: async (db: Database, options: ModuleOptions) => {
+    await ensureTokenTable(db, options.tokenTable ?? 'personal_access_tokens', options.connector?.name ?? 'sqlite')
   },
-  down: async (db: Database) => {
-    await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
+  down: async (db: Database, options: ModuleOptions) => {
+    await db.sql`DROP TABLE IF EXISTS {${options.tokenTable ?? 'personal_access_tokens'}}`
   },
 }
 

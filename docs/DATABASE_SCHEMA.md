@@ -40,41 +40,36 @@ CREATE TABLE users (
 
 ### 2. Personal Access Tokens Table (`personal_access_tokens`)
 
-This table stores API tokens for authentication, similar to Laravel Sanctum:
+Stores access and refresh tokens, similar to Laravel Sanctum. The module creates it automatically on first use (`CREATE TABLE IF NOT EXISTS`), with column types matching the configured connector; the name comes from the `tokenTable` option. SQLite version:
 
 ```sql
 CREATE TABLE personal_access_tokens (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  tokenable_type TEXT NOT NULL,
-  tokenable_id INTEGER NOT NULL,
+  user_id TEXT NOT NULL,
   name TEXT NOT NULL,
-  token TEXT UNIQUE NOT NULL,
-  abilities TEXT,
-  last_used_at TIMESTAMP,
-  expires_at TIMESTAMP,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  token TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL DEFAULT 'access',
+  abilities TEXT NOT NULL,
+  last_used_at INTEGER,
+  expires_at INTEGER,
+  created_at INTEGER NOT NULL
 );
+CREATE INDEX personal_access_tokens_user_id ON personal_access_tokens (user_id);
 ```
 
 **Columns:**
 
-- `id`: Primary key, auto-incrementing
-- `tokenable_type`: Type of the token owner (e.g., 'App\\Models\\User')
-- `tokenable_id`: ID of the token owner
-- `name`: Human-readable name for the token
-- `token`: Unique token hash
-- `abilities`: JSON string of token permissions
-- `last_used_at`: Last time the token was used
-- `expires_at`: Token expiration timestamp
-- `created_at`: Token creation timestamp
-- `updated_at`: Token last update timestamp
+- `id`: Primary key
+- `user_id`: `id` of the user in `authTable` (stored as text, so any id type works)
+- `name`: Label of the token, e.g. a device name
+- `token`: SHA-256 hash of the token. The plain token is never stored.
+- `type`: `access` or `refresh`. Refresh tokens are rejected as access tokens.
+- `abilities`: JSON array of abilities, `["*"]` grants all
+- `last_used_at`: Last use, unix epoch seconds (updated at most once a minute)
+- `expires_at`: Expiry, unix epoch seconds, `NULL` for no expiry
+- `created_at`: Creation, unix epoch seconds
 
-**Indexes:**
-
-- `idx_personal_access_tokens_tokenable`: Composite index on tokenable_type and tokenable_id
-- `idx_personal_access_tokens_token`: Index on token for fast lookups
-- `idx_personal_access_tokens_expires`: Index on expires_at for cleanup queries
+Timestamps are epoch seconds so expiry checks compare numbers the same way on every database.
 
 ### 3. Password Reset Tokens Table (`password_reset_tokens`)
 

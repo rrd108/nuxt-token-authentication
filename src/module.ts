@@ -1,6 +1,8 @@
 import {
   addPlugin,
   addServerHandler,
+  addServerImports,
+  addTypeTemplate,
   createResolver,
   defineNuxtModule,
 } from '@nuxt/kit'
@@ -8,27 +10,52 @@ import defu from 'defu'
 
 // Module options TypeScript interface definition
 export interface ModuleOptions {
+  /** Users table. Default: `'users'` */
   authTable?: string
   connector?: {
     name: 'mysql' | 'postgresql' | 'sqlite'
     options: Record<string, any>
   }
+  /** Routes that do not require authentication, e.g. `'POST:/api/auth/login'`, `'GET:/api/orders/[id]'` */
   noAuthRoutes: string[]
+  /** Value before the token in the header, e.g. `'Bearer'`. Default: none */
   prefix?: string
-  tokenField?: string
+  /** Header carrying the token. Default: `'Token'` */
   tokenHeader?: string
-  // New Sanctum-like options
+
+  /** Table of hashed tokens, created automatically. Default: `'personal_access_tokens'` */
   tokenTable?: string
-  tokenExpiration?: number // in seconds
+  /** Access token lifetime in seconds, `0` for no expiry. Default: 1 hour */
+  tokenExpiration?: number
+  /** Refresh token lifetime in seconds, `0` to not issue refresh tokens. Default: 30 days */
   refreshTokenExpiration?: number
+  /** Abilities of new tokens unless `createToken` gets others. `'*'` grants all. Default: `['*']` */
   tokenAbilities?: string[]
+
+  /** Also accept plain-text tokens stored in `authTable.tokenField` (1.x style). Default: `true` */
+  legacyTokens?: boolean
+  /** Column of `authTable` holding legacy tokens. Default: `'token'` */
+  tokenField?: string
+
+  /** Limit failed authentication attempts per client IP */
   rateLimiting?: {
     enabled: boolean
     maxAttempts: number
     decayMinutes: number
   }
-  csrfProtection?: boolean
+  /** Trust `X-Forwarded-For` / `X-Forwarded-Host` (only behind a proxy that sets them). Default: `false` */
+  trustProxy?: boolean
+
+  /** Where to read the token from: the header, an httpOnly cookie, or both. Default: `'token'` */
   sessionGuard?: 'token' | 'session' | 'both'
+  /** Session cookie settings */
+  sessionCookie?: {
+    name?: string
+    sameSite?: 'lax' | 'strict' | 'none'
+    secure?: boolean
+  }
+  /** Reject cross-site state-changing requests authenticated by the session cookie. Default: `true` */
+  csrfProtection?: boolean
 }
 
 export const defaultOptions: ModuleOptions = {
@@ -39,23 +66,42 @@ export const defaultOptions: ModuleOptions = {
       path: './data/db.sqlite3',
     },
   },
-  tokenField: 'token',
   tokenHeader: 'Token',
   prefix: '',
   noAuthRoutes: [],
-  // New Sanctum-like defaults
   tokenTable: 'personal_access_tokens',
-  tokenExpiration: 60 * 60 * 24 * 365, // 1 year
+  tokenExpiration: 60 * 60, // 1 hour
   refreshTokenExpiration: 60 * 60 * 24 * 30, // 30 days
-  tokenAbilities: ['*'],
+  // tokenAbilities has no default here on purpose: defaults are merged with defu,
+  // which concatenates arrays, so ['*'] would be added to every user-defined list.
+  legacyTokens: true,
+  tokenField: 'token',
   rateLimiting: {
     enabled: true,
     maxAttempts: 5,
     decayMinutes: 1,
   },
-  csrfProtection: false,
+  trustProxy: false,
   sessionGuard: 'token',
+  sessionCookie: {
+    name: 'auth_token',
+    sameSite: 'lax',
+    secure: true,
+  },
+  csrfProtection: true,
 }
+
+const serverHelpers = [
+  'createToken',
+  'refreshToken',
+  'revokeToken',
+  'revokeAllTokens',
+  'pruneExpiredTokens',
+  'tokenHasAbility',
+  'requireAbility',
+  'setAuthCookie',
+  'clearAuthCookie',
+]
 
 export default defineNuxtModule<ModuleOptions>({
   meta: {
@@ -69,10 +115,31 @@ export default defineNuxtModule<ModuleOptions>({
   setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
 
+    options.tokenAbilities ??= ['*']
+
     addServerHandler({
       middleware: true,
       handler: resolver.resolve('./runtime/server/middleware/tokenAuth'),
     })
+
+    addServerImports(serverHelpers.map(name => ({
+      name,
+      from: resolver.resolve('./runtime/server/utils/auth'),
+    })))
+
+    addTypeTemplate({
+      filename: 'types/nuxt-token-authentication.d.ts',
+      getContents: () => [
+        `import type { AuthContext } from '${resolver.resolve('./runtime/server/types')}'`,
+        `declare module 'h3' {`,
+        `  interface H3EventContext {`,
+        `    /** Set by nuxt-token-authentication on authenticated requests */`,
+        `    auth?: AuthContext`,
+        `  }`,
+        `}`,
+        `export {}`,
+      ].join('\n'),
+    }, { nitro: true, nuxt: true })
 
     // Server-only: contains the database connector options (credentials)
     nuxt.options.runtimeConfig.nuxtTokenAuthentication = defu(

@@ -1,0 +1,230 @@
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { setup, url } from '@nuxt/test-utils/e2e'
+import { createDatabase } from 'db0'
+import sqlite from 'db0/connectors/better-sqlite3'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { request } from './utils/http'
+
+const db = createDatabase(sqlite({ path: './test/data/tokens.sqlite3' }))
+const now = () => Math.floor(Date.now() / 1000)
+
+beforeAll(async () => {
+  await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
+  await db.sql`DROP TABLE IF EXISTS users`
+  await db.sql`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password TEXT, token TEXT)`
+  await db.sql`INSERT INTO users VALUES (1, 'Gauranga', 'g@example.com', 'secret-hash', 'legacy-token-1')`
+  await db.sql`INSERT INTO users VALUES (2, 'Nitai', 'n@example.com', 'secret-hash', NULL)`
+})
+afterAll(async () => {
+  await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
+  await db.sql`DROP TABLE IF EXISTS users`
+})
+
+const login = async (body: Record<string, unknown> = {}) => {
+  const res = await request('POST', '/api/login', {
+    body: { userId: 1, ...body },
+  })
+  expect(res.status).toBe(200)
+  return res
+}
+const withToken = (token: string) => ({
+  headers: { Token: token },
+})
+
+describe('tokens', async () => {
+  await setup({
+    rootDir: fileURLToPath(new URL('./fixtures/tokens', import.meta.url)),
+  })
+
+  describe('access tokens', () => {
+    it('authenticates with a created token and exposes the user without password', async () => {
+      const { body: tokens } = await login()
+      const res = await request('GET', '/api/me', withToken(tokens.token))
+      expect(res.status).toBe(200)
+      expect(res.body.user).toMatchObject({ id: 1, name: 'Gauranga' })
+      expect(res.body.user).not.toHaveProperty('password')
+      expect(res.body).toMatchObject({ via: 'header', legacy: false })
+    })
+
+    it('stores only the SHA-256 hash of the token', async () => {
+      const { body: tokens } = await login()
+      const hash = createHash('sha256').update(tokens.token).digest('hex')
+      const { rows } = await db.sql`SELECT token FROM personal_access_tokens WHERE token IN (${hash}, ${tokens.token})`
+      expect(rows).toEqual([
+        { token: hash },
+      ])
+    })
+
+    it('rejects an expired token', async () => {
+      const { body: tokens } = await login()
+      const hash = createHash('sha256').update(tokens.token).digest('hex')
+      await db.sql`UPDATE personal_access_tokens SET expires_at = ${now() - 1} WHERE token = ${hash}`
+      const res = await request('GET', '/api/me', withToken(tokens.token))
+      expect(res.status).toBe(401)
+      expect(res.statusMessage).toBe('Token expired')
+    })
+
+    it('uses tokenExpiration by default and supports tokens without expiry', async () => {
+      const { body: tokens } = await login()
+      const expiresIn = (new Date(tokens.expiresAt).getTime() - Date.now()) / 1000
+      expect(expiresIn).toBeGreaterThan(3500)
+      expect(expiresIn).toBeLessThanOrEqual(3600)
+
+      const { body: forever } = await login({ expiresIn: 0 })
+      expect(forever.expiresAt).toBeNull()
+      expect((await request('GET', '/api/me', withToken(forever.token))).status).toBe(200)
+    })
+
+    it('rejects a token whose user was deleted', async () => {
+      await db.sql`INSERT INTO users VALUES (3, 'Temp', 't@example.com', 'x', NULL)`
+      const { body: tokens } = await login({ userId: 3 })
+      await db.sql`DELETE FROM users WHERE id = 3`
+      expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(401)
+    })
+
+    it('revokes the current token on logout', async () => {
+      const { body: tokens } = await login()
+      const res = await request('POST', '/api/logout', withToken(tokens.token))
+      expect(res.body).toEqual({ revoked: true })
+      expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(401)
+    })
+
+    it('still accepts legacy tokens from the users table', async () => {
+      const res = await request('GET', '/api/me', withToken('legacy-token-1'))
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({
+        legacy: true,
+        tokenId: null,
+        abilities: ['*'],
+      })
+    })
+  })
+
+  describe('refresh tokens', () => {
+    it('cannot be used as an access token', async () => {
+      const { body: tokens } = await login()
+      expect((await request('GET', '/api/me', withToken(tokens.refreshToken))).status).toBe(401)
+    })
+
+    it('rotates: issues a new pair and the used refresh token stops working', async () => {
+      const { body: tokens } = await login({
+        abilities: ['read'],
+      })
+      const first = await request('POST', '/api/refresh', {
+        body: { refreshToken: tokens.refreshToken },
+      })
+      expect(first.status).toBe(200)
+      expect(first.body.abilities).toEqual(['read'])
+      expect((await request('GET', '/api/me', withToken(first.body.token))).status).toBe(200)
+
+      const reused = await request('POST', '/api/refresh', {
+        body: { refreshToken: tokens.refreshToken },
+      })
+      expect(reused.status).toBe(401)
+    })
+
+    it('rejects an expired refresh token', async () => {
+      const { body: tokens } = await login()
+      const hash = createHash('sha256').update(tokens.refreshToken).digest('hex')
+      await db.sql`UPDATE personal_access_tokens SET expires_at = ${now() - 1} WHERE token = ${hash}`
+      expect((await request('POST', '/api/refresh', {
+        body: { refreshToken: tokens.refreshToken },
+      })).status).toBe(401)
+    })
+
+    it('is not issued when refresh is false', async () => {
+      const { body: tokens } = await login({ refresh: false })
+      expect(tokens.refreshToken).toBeUndefined()
+    })
+  })
+
+  describe('abilities', () => {
+    it('defaults to the configured tokenAbilities, without adding \'*\'', async () => {
+      const { body: tokens } = await login()
+      expect(tokens.abilities).toEqual(['read', 'write'])
+      expect((await request('GET', '/api/admin', withToken(tokens.token))).status).toBe(403)
+    })
+
+    it('allows routes whose ability the token has', async () => {
+      const { body: admin } = await login({
+        abilities: ['admin'],
+      })
+      expect((await request('GET', '/api/admin', withToken(admin.token))).status).toBe(200)
+
+      const { body: all } = await login({
+        abilities: ['*'],
+      })
+      expect((await request('GET', '/api/admin', withToken(all.token))).status).toBe(200)
+    })
+  })
+
+  describe('session cookie', () => {
+    const host = () => new URL(url('/')).host
+
+    const cookieLogin = async () => {
+      const res = await login({ cookie: true })
+      const setCookie = String(res.headers['set-cookie'])
+      return { setCookie, cookie: setCookie.split(';')[0] }
+    }
+
+    it('sets an httpOnly, SameSite=Lax, Secure cookie', async () => {
+      const { setCookie } = await cookieLogin()
+      expect(setCookie).toMatch(/^auth_token=/)
+      expect(setCookie).toContain('HttpOnly')
+      expect(setCookie).toContain('SameSite=Lax')
+      expect(setCookie).toContain('Secure')
+    })
+
+    it('authenticates GET requests with the cookie', async () => {
+      const { cookie } = await cookieLogin()
+      const res = await request('GET', '/api/me', {
+        headers: { Cookie: cookie },
+      })
+      expect(res.status).toBe(200)
+      expect(res.body.via).toBe('cookie')
+    })
+
+    it('accepts state-changing requests from the same origin', async () => {
+      const { cookie } = await cookieLogin()
+      const res = await request('POST', '/api/write', {
+        headers: { 'Cookie': cookie, 'Origin': `http://${host()}`, 'Sec-Fetch-Site': 'same-origin' },
+      })
+      expect(res.status).toBe(200)
+    })
+
+    it('rejects cross-site state-changing requests (CSRF)', async () => {
+      const { cookie } = await cookieLogin()
+      const attempts: Record<string, string>[] = [
+        { Cookie: cookie }, // no Origin, no Sec-Fetch-Site
+        { Cookie: cookie, Origin: 'https://evil.example' },
+        { 'Cookie': cookie, 'Sec-Fetch-Site': 'cross-site' },
+        { 'Cookie': cookie, 'Origin': `http://${host()}`, 'Sec-Fetch-Site': 'same-site' },
+      ]
+      for (const headers of attempts) {
+        const res = await request('POST', '/api/write', { headers })
+        expect(res.status, JSON.stringify(headers)).toBe(403)
+      }
+    })
+
+    it('does not apply the CSRF check to header tokens', async () => {
+      const { body: tokens } = await login()
+      const res = await request('POST', '/api/write', {
+        headers: { Token: tokens.token },
+      })
+      expect(res.status).toBe(200)
+    })
+
+    it('clears the cookie on logout', async () => {
+      const { cookie } = await cookieLogin()
+      const res = await request('POST', '/api/logout', {
+        headers: { Cookie: cookie, Origin: `http://${host()}` },
+      })
+      expect(res.body).toEqual({ revoked: true })
+      expect(String(res.headers['set-cookie'])).toMatch(/^auth_token=;/)
+      expect((await request('GET', '/api/me', {
+        headers: { Cookie: cookie },
+      })).status).toBe(401)
+    })
+  })
+})

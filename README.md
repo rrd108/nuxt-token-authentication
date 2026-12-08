@@ -5,15 +5,16 @@
 [![License][license-src]][license-href]
 [![Nuxt][nuxt-src]][nuxt-href]
 
-This Nuxt module simplifies user authentication using HTTP headers, streamlining the integration of token-based authorization into your application.
+This Nuxt module protects your Nuxt server API routes with tokens: hashed, expiring access tokens with abilities, refresh tokens, an optional httpOnly cookie session with CSRF protection, and rate limiting of failed attempts.
 
 ## Features
 
-- **Flexible Authentication:** Supports various database backends (MySQL, SQLite, MongoDB, Microsoft SQL Server, PlanetScale, CockroachDB, Supabase, Neon, Turso) for user and token management.
-- **Customizable Token Handling:** You can configure the token header and the routes that do not require authentication.
-- **Streamlined Integration:** Easy setup with minimal configuration.
-- **Seamless error handling** for authentication failures.
-- **Production-Ready:** Secure practices for handling sensitive token data.
+- **Hashed tokens:** only a SHA-256 hash of each token is stored, in a table the module creates for you.
+- **Expiry and refresh tokens:** short-lived access tokens, rotated refresh tokens.
+- **Abilities:** limit what a token may do, check it with `requireAbility(event, 'admin')`.
+- **Header or cookie:** send the token in a header, or keep it in an httpOnly cookie (with CSRF protection).
+- **Rate limiting:** clients sending unknown tokens are blocked for a while.
+- **Databases:** SQLite, MySQL and PostgreSQL through [db0](https://db0.unjs.io).
 
 ## Quick Setup
 
@@ -33,38 +34,42 @@ npm install nuxt-token-authentication
 ### 2. Add `nuxt-token-authentication` to `modules` and set up your database
 
 ```ts
-const defaultDatabase = {
-  // add your connector and it's options here
-  connector: "sqlite" as const,
-  options: {
-    path: "./data/users.sqlite3",
-  },
-};
-
 export default defineNuxtConfig({
   modules: ["nuxt-token-authentication"],
-  nitro: {
-    // should be switched on
-    experimental: {
-      database: true,
-    },
-    database: {
-      default: defaultDatabase,
-    },
-  },
   nuxtTokenAuthentication: {
-    //authTable: 'users',   // users table name, default: 'users'
-    //tokenField: 'token',  // name of the field in your table that stores the token, default: 'token'
-    //tokenHeader: 'Token', // name of the authentication header, you can use or 'Authorization', or anything else you want, default: 'Token'
-    // prefix: 'Bearer'     // value used to prefix the token's value, default is empty
     connector: {
-      name: defaultDatabase.connector,
-      options: defaultDatabase.options,
+      name: "sqlite", // or "mysql", "postgresql"
+      options: { path: "./data/users.sqlite3" },
     },
-    noAuthRoutes: ["POST:/api/auth/getToken", "GET:/api/orders/[id]"], // list of routes that do not require authentication, query params ignored automatically
+    // routes that do not require authentication; query params are ignored
+    noAuthRoutes: ["POST:/api/auth/login", "POST:/api/auth/refresh", "GET:/api/orders/[id]"],
   },
 });
 ```
+
+All options, with their defaults:
+
+| Option | Default | |
+| --- | --- | --- |
+| `authTable` | `'users'` | Your users table. Tokens point to its `id` column. |
+| `tokenHeader` | `'Token'` | Header carrying the token, e.g. `'Authorization'`. |
+| `prefix` | `''` | Text before the token in the header, e.g. `'Bearer'`. |
+| `noAuthRoutes` | `[]` | `'METHOD:/path'`; `[param]` matches one path segment, everything else is matched literally. |
+| `tokenTable` | `'personal_access_tokens'` | Table of hashed tokens. Created automatically. |
+| `tokenExpiration` | `3600` (1 hour) | Access token lifetime in seconds, `0` for no expiry. |
+| `refreshTokenExpiration` | `2592000` (30 days) | Refresh token lifetime in seconds, `0` to not issue refresh tokens. |
+| `tokenAbilities` | `['*']` | Abilities of new tokens. `'*'` grants every ability. |
+| `legacyTokens` | `true` | Also accept plain-text tokens from `authTable.tokenField` (1.x style). |
+| `tokenField` | `'token'` | Column holding legacy tokens. |
+| `rateLimiting` | `{ enabled: true, maxAttempts: 5, decayMinutes: 1 }` | Failed attempts per client IP before answering `429`. |
+| `trustProxy` | `false` | Trust `X-Forwarded-For` / `X-Forwarded-Host`. Only enable behind a proxy that sets them. |
+| `sessionGuard` | `'token'` | Read the token from the header (`'token'`), the session cookie (`'session'`) or both (`'both'`). |
+| `sessionCookie` | `{ name: 'auth_token', sameSite: 'lax', secure: true }` | Session cookie settings. The cookie is always `httpOnly`. |
+| `csrfProtection` | `true` | Reject cross-site `POST`/`PUT`/`PATCH`/`DELETE` requests authenticated by the cookie. |
+
+### 3. Install a database connector
+
+Install the driver of your database: `better-sqlite3`, `mysql2` or `pg`.
 
 ### Accessing the options
 
@@ -72,68 +77,128 @@ The module options are stored in the **server-only** runtime config: read them w
 Only `tokenHeader` and `prefix` are exposed to the client, at `useRuntimeConfig().public.nuxtTokenAuthentication`, so you can build the authentication header there.
 
 > **Upgrading from 1.x:** earlier versions put all options, including the database connector options, into the public runtime config. Public runtime config is sent to the browser with every page, so if you use MySQL or PostgreSQL, **rotate your database password** after upgrading. Change `useRuntimeConfig().public.nuxtTokenAuthentication` to `useRuntimeConfig().nuxtTokenAuthentication` in your server code.
+>
+> Tokens stored in your users table keep working (`legacyTokens: true`), but they never expire and have every ability. Issue new tokens with `createToken` on the next login, then set `legacyTokens: false`.
+>
+> Rate limiting is now active (it was an option without effect in 1.x). **Behind a reverse proxy** (nginx, a load balancer, ...) every request comes from the proxy's IP, so set `trustProxy: true` if the proxy sets `X-Forwarded-For`, or a few bad tokens from anyone block all your users. The module logs a warning when it sees this header while `trustProxy` is off.
 
-### 3. Install a database connector
+## Logging in
 
-The complete list of supported database connectors is available at [db0.unjs.io](https://db0.unjs.io/connectors).
-The module supports PostgreSQL, and SQLite. If you need another connector open an issue.
-
-## Creating the API endpoints
-
-Let's suppose you want to authenticate the users at the url `api/auth/getToken` with a `POST` request. You can use the following code to create the API endpoint.
-
-Create a file at `/server/api/auth/getToken.post.ts` with the following code. Feel free to modify if your users table does not identify the users by their email and password but other fields.
-Do not forget to change `data.password` (coming from the user's request) to a **hashed password**.
+The module does not check passwords: you write the login route, and call `createToken` once the user is verified.
+Create `server/api/auth/login.post.ts` (and add `POST:/api/auth/login` to `noAuthRoutes`):
 
 ```ts
-import bcrypt from "bcrypt";
+import bcrypt from "bcrypt"; // yarn add bcrypt
+
+// Compared when the email is unknown, so unknown and known emails take the same time
+const DUMMY_HASH = "$2b$10$G2fqBwBcmP6PyYw56icqbOQKZhDS3VyJwhIlLFLVXtB0HTcEPOt3S";
 
 export default defineEventHandler(async (event) => {
+  const { email, password } = await readBody(event);
   const db = useDatabase();
-  const data = await readBody(event);
+  const { authTable } = useRuntimeConfig().nuxtTokenAuthentication;
 
-  const options = useRuntimeConfig().nuxtTokenAuthentication;
+  // table names need an extra {} - see https://github.com/unjs/db0/issues/77
+  const { rows } = await db.sql`SELECT * FROM {${authTable}} WHERE email = ${email} LIMIT 1`;
+  const user = rows?.[0];
 
-  // for table names we need and extra {} - see https://github.com/unjs/db0/issues/77
-  const { rows } = await db.sql`
-    SELECT * FROM {${options.authTable}}
-    WHERE email = ${data.email}
-    LIMIT 1`;
-
-  const isPasswordValid = await bcrypt.compare(
-    data.password,
-    String(rows![0].password)
-  );
-  if (!isPasswordValid) {
-    throw createError({
-      status: 401,
-      message: "Username or password is incorrect!",
-    });
+  const passwordOk = await bcrypt.compare(String(password), String(user?.password ?? DUMMY_HASH));
+  if (!user || !passwordOk) {
+    // same answer for unknown email and wrong password
+    throw createError({ statusCode: 401, statusMessage: "Email or password is incorrect" });
   }
 
-  const user = rows ? rows[0] : undefined;
-  if (user) {
-    delete user.password;
-    // TODO you can generate a new token here on every login
-  }
-  return { user };
+  const tokens = await createToken(user.id as number);
+  // tokens = { token, expiresAt, refreshToken, refreshExpiresAt, abilities }
+  delete user.password;
+  return { user, ...tokens };
 });
 ```
 
-Now you can send a `POST` request to `/api/auth/getToken` with 2 fields in the body: `email` and `password`. If the user exists, the server will return the user's data, including the token, so you can store it in your local state or pinia store.
-Any other routes (except the ones you set in `noAuthRoutes`) will require the token to be sent in the header.
+(`useDatabase()` needs `nitro.experimental.database` and a `nitro.database.default` connection; you can also use any other database client here.)
 
-> Do not forget to save the token in the local state or pinia store.
+Store the tokens on the client and send the access token in the header:
+
+```ts
+const { tokenHeader, prefix } = useRuntimeConfig().public.nuxtTokenAuthentication;
+await $fetch("/api/orders", {
+  headers: { [tokenHeader]: prefix ? `${prefix} ${token}` : token },
+});
+```
+
+Every `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api/` (e.g. `server/routes/`) are not protected.
+
+## Server helpers
+
+These are auto-imported in your server code:
+
+| Helper | |
+| --- | --- |
+| `createToken(userId, { name?, abilities?, expiresIn?, refresh? })` | Issue an access token and, unless `refresh: false`, a refresh token. The plain tokens are only returned now; the database stores their hashes. |
+| `refreshToken(refreshToken)` | Exchange a refresh token for a new pair. The used refresh token is revoked. Throws `401` if it is invalid or expired. |
+| `revokeToken(event)` | Log out: revoke the token used for this request and clear the session cookie. |
+| `revokeAllTokens(userId)` | Revoke every token of a user, e.g. after a password change. |
+| `requireAbility(event, ability)` | Throw `403` unless the request's token has the ability. |
+| `tokenHasAbility(event, ability)` | The same check, returning a boolean. |
+| `setAuthCookie(event, tokens)` / `clearAuthCookie(event)` | Store or remove the access token in the session cookie. |
+| `pruneExpiredTokens()` | Delete expired tokens. Expired tokens of a user are also removed whenever they get a new one. |
+
+On authenticated requests, `event.context.auth` holds `{ user, abilities, tokenId, via, legacy }`. `user` is the row from `authTable`, without its `password` column.
+
+### Refresh tokens
+
+Access tokens are short-lived. When one expires the API answers `401` with the status message `Token expired`; exchange the refresh token for a new pair:
+
+```ts
+// server/api/auth/refresh.post.ts (add "POST:/api/auth/refresh" to noAuthRoutes)
+export default defineEventHandler(async (event) => {
+  const { refreshToken: token } = await readBody(event);
+  return refreshToken(token);
+});
+```
+
+### Abilities
+
+```ts
+const tokens = await createToken(user.id, { abilities: ["orders:read"] });
+
+// server/api/admin/stats.get.ts
+export default defineEventHandler((event) => {
+  requireAbility(event, "admin"); // 403 for the token above
+  // ...
+});
+```
+
+### Cookie session
+
+With `sessionGuard: 'session'` (or `'both'`), store the access token in an httpOnly cookie at login. The browser then sends it automatically, and JavaScript cannot read it:
+
+```ts
+// A longer-lived token without refresh token: the browser cannot refresh it,
+// since the refresh token would have to be readable by JavaScript.
+const tokens = await createToken(user.id, { expiresIn: 60 * 60 * 24 * 7, refresh: false });
+setAuthCookie(event, tokens);
+return { user };
+```
+
+Because browsers attach cookies to cross-site requests too, `csrfProtection` (on by default) rejects `POST`, `PUT`, `PATCH` and `DELETE` requests authenticated by the cookie unless the `Sec-Fetch-Site` / `Origin` headers show they come from your own site. Requests with the token in the header are not affected.
+
+### Rate limiting
+
+A client IP that sends `maxAttempts` unknown tokens within `decayMinutes` gets `429 Too Many Requests` (with `Retry-After`) until the window ends. Requests without a token and expired tokens are not counted.
+The counters live in Nitro storage, in memory by default. With several server instances, mount a shared driver (e.g. Redis) in `nitro.storage`.
+
+Behind a reverse proxy, set `trustProxy: true` so the client IP is read from `X-Forwarded-For`; otherwise all clients share the proxy's IP and block each other.
+The limit is approximate: requests arriving at the same moment can each get through before the counter is updated. Tokens created by `createToken` (256 random bits) cannot be guessed anyway; the limit mostly protects legacy tokens.
 
 ## Implementing Route Access Control
 
-You can limit access to routes by adding a middleware. For example, the following code will redirect to `/admin/login` if the user is not logged in and the route starts with `/admin`.
+You can limit access to pages by adding a route middleware. For example, the following code will redirect to `/admin/login` if the user is not logged in and the route starts with `/admin`. This is only for user experience: the server checks the token on every API request.
 
 ```ts
 export default defineNuxtRouteMiddleware((to, from) => {
   const user = useState("user");
-  if (!user.value?.token && to.path.startsWith("/admin")) {
-    console.log("redirecting to login as user is not logged in");
+  if (!user.value && to.path.startsWith("/admin")) {
     return navigateTo("/admin/login");
   }
 });

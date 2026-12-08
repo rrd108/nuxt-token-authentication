@@ -72,11 +72,9 @@ npx nuxt-token-authentication migrate rollback
 
 ## 🏗️ Architecture
 
-### Repository Pattern
+### Token Management
 
-- **UserRepository**: User CRUD operations
-- **PersonalAccessTokenRepository**: Token management
-- **PasswordResetTokenRepository**: Password reset handling
+Tokens are handled by the auto-imported server helpers (`createToken`, `refreshToken`, `revokeToken`, ...), see the README. The token table is created automatically on first use.
 
 ### Database Service
 
@@ -98,7 +96,6 @@ src/runtime/server/database/
 ├── schema.ts             # Database schema types
 ├── migrations.ts         # Migration system
 ├── service.ts            # Database service
-├── repositories.ts       # Repository classes
 └── cli/
     └── migrate.ts        # CLI commands
 ```

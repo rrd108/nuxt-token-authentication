@@ -10,15 +10,19 @@ export interface User {
 
 export interface PersonalAccessToken {
   id: number
-  tokenable_type: string
-  tokenable_id: number
+  user_id: string
   name: string
+  /** SHA-256 hash of the token */
   token: string
-  abilities?: string
-  last_used_at?: string
-  expires_at?: string
-  created_at: string
-  updated_at: string
+  type: 'access' | 'refresh'
+  /** JSON array of abilities */
+  abilities: string
+  /** unix epoch seconds */
+  last_used_at: number | null
+  /** unix epoch seconds, `null` for no expiry */
+  expires_at: number | null
+  /** unix epoch seconds */
+  created_at: number
 }
 
 export interface PasswordResetToken {
@@ -53,20 +57,3 @@ export const TOKEN_ABILITIES = {
 } as const
 
 export type TokenAbility = typeof TOKEN_ABILITIES[keyof typeof TOKEN_ABILITIES]
-
-// Token types
-export const TOKENABLE_TYPES = {
-  USER: 'App\\Models\\User',
-} as const
-
-export type TokenableType = typeof TOKENABLE_TYPES[keyof typeof TOKENABLE_TYPES]
-
-// Database indexes for performance
-export const INDEXES = {
-  USERS_EMAIL: 'idx_users_email',
-  PERSONAL_ACCESS_TOKENS_TOKENABLE: 'idx_personal_access_tokens_tokenable',
-  PERSONAL_ACCESS_TOKENS_TOKEN: 'idx_personal_access_tokens_token',
-  PERSONAL_ACCESS_TOKENS_EXPIRES: 'idx_personal_access_tokens_expires',
-  PASSWORD_RESET_TOKENS_EMAIL: 'idx_password_reset_tokens_email',
-  PASSWORD_RESET_TOKENS_TOKEN: 'idx_password_reset_tokens_token',
-} as const

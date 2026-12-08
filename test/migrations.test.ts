@@ -73,15 +73,14 @@ describe('migration System', async () => {
     // Test personal_access_tokens table structure
     const expectedTokenColumns = [
       'id',
-      'tokenable_type',
-      'tokenable_id',
+      'user_id',
       'name',
       'token',
+      'type',
       'abilities',
       'last_used_at',
       'expires_at',
       'created_at',
-      'updated_at',
     ]
     expectedTokenColumns.forEach((column) => {
       expect(tests.personalAccessTokensColumns).toContain(column)

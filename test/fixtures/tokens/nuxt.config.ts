@@ -1,0 +1,18 @@
+import { defineNuxtConfig } from 'nuxt/config'
+import NuxtTokenAuthentication from '../../../src/module'
+
+export default defineNuxtConfig({
+  modules: [NuxtTokenAuthentication],
+  nuxtTokenAuthentication: {
+    noAuthRoutes: ['POST:/api/login', 'POST:/api/refresh'],
+    tokenAbilities: ['read', 'write'],
+    sessionGuard: 'both',
+    rateLimiting: { enabled: false, maxAttempts: 5, decayMinutes: 1 },
+    connector: {
+      name: 'sqlite',
+      options: {
+        path: './test/data/tokens.sqlite3',
+      },
+    },
+  },
+})
