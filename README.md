@@ -66,6 +66,13 @@ export default defineNuxtConfig({
 });
 ```
 
+### Accessing the options
+
+The module options are stored in the **server-only** runtime config: read them with `useRuntimeConfig().nuxtTokenAuthentication` in your server routes.
+Only `tokenHeader` and `prefix` are exposed to the client, at `useRuntimeConfig().public.nuxtTokenAuthentication`, so you can build the authentication header there.
+
+> **Upgrading from 1.x:** earlier versions put all options, including the database connector options, into the public runtime config. Public runtime config is sent to the browser with every page, so if you use MySQL or PostgreSQL, **rotate your database password** after upgrading. Change `useRuntimeConfig().public.nuxtTokenAuthentication` to `useRuntimeConfig().nuxtTokenAuthentication` in your server code.
+
 ### 3. Install a database connector
 
 The complete list of supported database connectors is available at [db0.unjs.io](https://db0.unjs.io/connectors).
@@ -85,7 +92,7 @@ export default defineEventHandler(async (event) => {
   const db = useDatabase();
   const data = await readBody(event);
 
-  const options = useRuntimeConfig().public.nuxtTokenAuthentication;
+  const options = useRuntimeConfig().nuxtTokenAuthentication;
 
   // for table names we need and extra {} - see https://github.com/unjs/db0/issues/77
   const { rows } = await db.sql`

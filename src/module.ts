@@ -74,9 +74,17 @@ export default defineNuxtModule<ModuleOptions>({
       handler: resolver.resolve('./runtime/server/middleware/tokenAuth'),
     })
 
-    nuxt.options.runtimeConfig.public.nuxtTokenAuthentication = defu(
-      nuxt.options.runtimeConfig.public.nuxtTokenAuthentication,
+    // Server-only: contains the database connector options (credentials)
+    nuxt.options.runtimeConfig.nuxtTokenAuthentication = defu(
+      nuxt.options.runtimeConfig.nuxtTokenAuthentication as Partial<ModuleOptions> | undefined,
       options,
+    )
+
+    // Only what the client needs to send the token. Never put connector options here:
+    // public runtime config is serialized into every rendered page.
+    nuxt.options.runtimeConfig.public.nuxtTokenAuthentication = defu(
+      nuxt.options.runtimeConfig.public.nuxtTokenAuthentication as Partial<ModuleOptions> | undefined,
+      { tokenHeader: options.tokenHeader, prefix: options.prefix },
     )
 
     // Do not add the extension since the `.ts` will be transpiled to `.mjs` after `npm run prepack`

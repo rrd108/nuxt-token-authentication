@@ -20,6 +20,16 @@ describe('middleware', async () => {
     expect(response).toContain('<div>basic</div>')
   })
 
+  it('does not expose server-only options in the rendered page', async () => {
+    const html = await $fetch<string>('/')
+    expect(html).not.toContain('basic.sqlite3') // connector options
+    expect(html).not.toContain('connector')
+    expect(html).not.toContain('authTable')
+    expect(html).not.toContain('noAuthRoutes')
+    // the client still gets what it needs to send the token
+    expect(html).toContain('tokenHeader')
+  })
+
   it('allow access to noAuthRoute', async () => {
     const response = await $fetch('/api/route_noauth', { method: 'GET' })
     expect((response as any).result).toBe('Gauranga')

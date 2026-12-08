@@ -2,7 +2,7 @@ export default defineEventHandler(async (event) => {
   const db = useDatabase()
   const data = await readBody(event)
 
-  const options = useRuntimeConfig().public.nuxtTokenAuthentication
+  const options = useRuntimeConfig().nuxtTokenAuthentication
 
   // for table names we need and extra {} - see https://github.com/unjs/db0/issues/77
 

@@ -3,7 +3,7 @@ import { useDatabaseService } from '../../../../../src/runtime/server/database/s
 
 export default defineEventHandler(async () => {
   const config = useRuntimeConfig()
-  const options = config.public.nuxtTokenAuthentication as any
+  const options = config.nuxtTokenAuthentication as any
 
   try {
     // Get database service
