@@ -55,3 +55,6 @@ test/data
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# npm publish token for NPM_TOKEN in .npmrc, never commit
+.npm-token
