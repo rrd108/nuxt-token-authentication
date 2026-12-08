@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 
+import type { ModuleOptions } from '../../../module'
+import process from 'node:process'
 import { createDatabase } from 'db0'
 import sqlite from 'db0/connectors/better-sqlite3'
-import { defaultOptions } from '../../../module'
 import { MigrationManager } from '../database/migrations'
 
-const args = process.argv.slice(2)
+// Accept both `npx nuxt-token-authentication status` and `npx nuxt-token-authentication migrate status`
+const rawArgs = process.argv.slice(2)
+const args = rawArgs[0] === 'migrate' && rawArgs.length > 1 ? rawArgs.slice(1) : rawArgs
 const command = args[0]
 
-const options = {
-  ...defaultOptions,
+const options: ModuleOptions = {
+  authTable: 'users',
+  noAuthRoutes: [],
   connector: {
     name: 'sqlite' as const,
     options: {

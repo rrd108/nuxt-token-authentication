@@ -19,7 +19,7 @@ export interface MigrationRecord {
 const createPersonalAccessTokensTable: Migration = {
   version: 1,
   name: 'create_personal_access_tokens_table',
-  up: async (db: Database, options: ModuleOptions) => {
+  up: async (db: Database) => {
     await db.sql`
       CREATE TABLE IF NOT EXISTS personal_access_tokens (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,7 +70,7 @@ const updateUsersTable: Migration = {
   name: 'update_users_table',
   up: async (db: Database, options: ModuleOptions) => {
     // Check if users table exists and has the required columns
-    const tableExists = await db.sql`SELECT name FROM sqlite_master WHERE type='table' AND name={${options.authTable}}`
+    const tableExists = await db.sql`SELECT name FROM sqlite_master WHERE type='table' AND name=${options.authTable}`
 
     if (tableExists.rows?.length === 0) {
       // Create users table if it doesn't exist
@@ -86,7 +86,7 @@ const updateUsersTable: Migration = {
     }
     else {
       // Add missing columns to existing table
-      const columns = await db.sql`PRAGMA table_info({${options.authTable}})`
+      const columns = await db.sql`SELECT name FROM pragma_table_info(${options.authTable})`
       const columnNames = columns.rows?.map((col: any) => col.name) || []
 
       if (!columnNames.includes('created_at')) {
@@ -109,7 +109,7 @@ const updateUsersTable: Migration = {
     // Create indexes
     await db.sql`CREATE INDEX IF NOT EXISTS idx_users_email ON {${options.authTable}}(email)`
   },
-  down: async (db: Database, options: ModuleOptions) => {
+  down: async () => {
     // This migration doesn't have a proper down migration as it modifies existing table
     // In production, you might want to create a backup before running this
     console.warn('Down migration for update_users_table is not implemented for safety')
@@ -165,7 +165,7 @@ export class MigrationManager {
         executed_at: String(row.executed_at),
       }))
     }
-    catch (error) {
+    catch {
       // If migrations table doesn't exist, return empty array
       return []
     }

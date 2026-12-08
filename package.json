@@ -20,7 +20,7 @@
   "main": "./dist/module.cjs",
   "types": "./dist/types.d.ts",
   "bin": {
-    "nuxt-token-authentication": "./dist/cli/migrate.js"
+    "nuxt-token-authentication": "./dist/runtime/server/cli/migrate.js"
   },
   "files": [
     "dist"
@@ -40,6 +40,7 @@
     "@antfu/eslint-config": "^3.8.0",
     "@nuxt/kit": "^3.14.0",
     "bcrypt": "^5.1.1",
+    "db0": "^0.3.4",
     "defu": "^6.1.4"
   },
   "devDependencies": {
