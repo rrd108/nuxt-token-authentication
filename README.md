@@ -81,6 +81,8 @@ Only `tokenHeader` and `prefix` are exposed to the client, at `useRuntimeConfig(
 > Tokens stored in your users table keep working (`legacyTokens: true`), but they never expire and have every ability. Issue new tokens with `createToken` on the next login, then set `legacyTokens: false`.
 >
 > Rate limiting is now active (it was an option without effect in 1.x). **Behind a reverse proxy** (nginx, a load balancer, ...) every request comes from the proxy's IP, so set `trustProxy: true` if the proxy sets `X-Forwarded-For`, or a few bad tokens from anyone block all your users. The module logs a warning when it sees this header while `trustProxy` is off.
+>
+> `bcrypt` is no longer installed with the module (it never used it). If your login route imports it, add it to your app: `yarn add bcrypt`.
 
 ## Logging in
 

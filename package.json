@@ -43,7 +43,6 @@
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.1",
-    "bcrypt": "^6.0.0",
     "db0": "^0.3.4",
     "defu": "^6.1.4"
   },
@@ -54,7 +53,6 @@
     "@nuxt/module-builder": "^1.0.4",
     "@nuxt/schema": "^4.7.1",
     "@nuxt/test-utils": "^4.4.0",
-    "@types/bcrypt": "^6.0.0",
     "@types/node": "^24.19.4",
     "better-sqlite3": "^13.2.0",
     "changelogen": "^0.6.0",
