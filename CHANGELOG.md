@@ -1,5 +1,39 @@
 # Changelog
 
+## v2.0.0
+
+[compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v1.3.0...v2.0.0)
+
+### 🚀 Enhancements
+
+- Hashed tokens with expiry, refresh tokens, abilities, rate limiting and cookie sessions ([6885195](https://github.com/rrd108/nuxt-token-authentication/commit/6885195))
+
+### 🩹 Fixes
+
+- **deps:** Update nuxtjs monorepo to v3.14.1592 ([217bcbd](https://github.com/rrd108/nuxt-token-authentication/commit/217bcbd))
+- **deps:** Update dependency @antfu/eslint-config to v3.11.2 ([5bc55ca](https://github.com/rrd108/nuxt-token-authentication/commit/5bc55ca))
+- **deps:** Update dependency @antfu/eslint-config to v3.12.0 ([b81e5c7](https://github.com/rrd108/nuxt-token-authentication/commit/b81e5c7))
+- **deps:** Update dependency @antfu/eslint-config to v3.16.0 ([39b93e1](https://github.com/rrd108/nuxt-token-authentication/commit/39b93e1))
+- **deps:** Update nuxtjs monorepo to v3.17.6 ([7a9182b](https://github.com/rrd108/nuxt-token-authentication/commit/7a9182b))
+- Repair migrations, migrate CLI build and lint ([1a20bd2](https://github.com/rrd108/nuxt-token-authentication/commit/1a20bd2))
+- ⚠️  Keep database credentials out of public runtime config ([33c2933](https://github.com/rrd108/nuxt-token-authentication/commit/33c2933))
+- Match noAuthRoutes literally except for [param] segments ([12f820c](https://github.com/rrd108/nuxt-token-authentication/commit/12f820c))
+- Harden rate limiting, proxy IP handling and token ownership ([a41476e](https://github.com/rrd108/nuxt-token-authentication/commit/a41476e))
+
+### 🏡 Chore
+
+- **release:** V1.2.1 ([3e52e41](https://github.com/rrd108/nuxt-token-authentication/commit/3e52e41))
+- Read npm token from NPM_TOKEN, ignore .npm-token ([17cadb8](https://github.com/rrd108/nuxt-token-authentication/commit/17cadb8))
+- Drop npm auth token from project .npmrc ([7f3fe78](https://github.com/rrd108/nuxt-token-authentication/commit/7f3fe78))
+
+#### ⚠️ Breaking Changes
+
+- ⚠️  Keep database credentials out of public runtime config ([33c2933](https://github.com/rrd108/nuxt-token-authentication/commit/33c2933))
+
+### ❤️ Contributors
+
+- Rrd108 ([@rrd108](https://github.com/rrd108))
+
 ## v1.2.1
 
 [compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v1.2.0...v1.2.1)
