@@ -79,4 +79,15 @@ describe('middleware', async () => {
     const response = await $fetch('/api/orders/12', { method: 'GET' })
     expect((response as any).result).toBe('Gauranga')
   })
+
+  it('treats regex characters in noAuthRoutes literally', async () => {
+    expect((await $fetch<any>('/api/v1.status')).result).toBe('v1.status')
+    expect((await $fetch<any>('/api/a+b')).result).toBe('a+b')
+
+    // `.` and `+` must not act as regex wildcards and open up other routes
+    for (const path of ['/api/v1Xstatus', '/api/aab']) {
+      const error = await $fetch(path).catch(err => err)
+      expect(error.statusCode, path).toBe(401)
+    }
+  })
 })

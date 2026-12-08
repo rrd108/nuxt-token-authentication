@@ -9,7 +9,12 @@ export default defineNuxtConfig({
     },
   },
   nuxtTokenAuthentication: {
-    noAuthRoutes: ['GET:/api/route_noauth', 'GET:/api/orders/[id]'],
+    noAuthRoutes: [
+      'GET:/api/route_noauth',
+      'GET:/api/orders/[id]',
+      'GET:/api/v1.status',
+      'GET:/api/a+b',
+    ],
     connector: {
       name: 'sqlite',
       options: {

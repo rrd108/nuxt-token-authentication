@@ -33,6 +33,15 @@ const useDb = (options: ModuleOptions) => {
   return dbPromise
 }
 
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// `/api/orders/[id]` -> /^\/api\/orders\/[^/]+$/
+// Everything except `[param]` segments is matched literally, so characters like
+// `.` or `+` in a route cannot widen the match to other routes.
+const routePatternToRegex = (routePattern: string) => new RegExp(
+  `^${routePattern.split(/\[[^\]]+\]/).map(escapeRegex).join('[^/]+')}$`,
+)
+
 export default defineEventHandler(async (event) => {
   const path = event.path.split('?')[0]
 
@@ -43,17 +52,13 @@ export default defineEventHandler(async (event) => {
   const options = useRuntimeConfig().nuxtTokenAuthentication as ModuleOptions
 
   const matchesNoAuthWithRouteParams = options.noAuthRoutes.some((noAuthRoute) => {
-    const [method, routePattern] = noAuthRoute.split(':')
-    if (method !== event.method)
+    const separator = noAuthRoute.indexOf(':')
+    const method = noAuthRoute.slice(0, separator)
+    const routePattern = noAuthRoute.slice(separator + 1)
+    if (separator === -1 || method !== event.method)
       return false
 
-    // Convert route pattern to regex
-    const regexPattern = routePattern
-      .replace(/\[([^\]]+)\]/g, '([^/]+)') // Convert [id] to regex capture group
-      .replace(/\//g, '\\/') // Escape forward slashes
-
-    const regex = new RegExp(`^${regexPattern}$`)
-    return regex.test(path)
+    return routePatternToRegex(routePattern).test(path)
   })
   if (matchesNoAuthWithRouteParams) {
     return
