@@ -44,7 +44,7 @@
   "dependencies": {
     "@nuxt/kit": "^4.7.1",
     "bcrypt": "^6.0.0",
-    "db0": "^0.3.4",
+    "db0": "^0.4.0",
     "defu": "^6.1.4"
   },
   "devDependencies": {
