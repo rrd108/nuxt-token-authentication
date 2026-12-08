@@ -8,7 +8,9 @@ import { MigrationManager } from '../database/migrations'
 
 // Accept both `npx nuxt-token-authentication status` and `npx nuxt-token-authentication migrate status`
 const rawArgs = process.argv.slice(2)
-const args = rawArgs[0] === 'migrate' && rawArgs.length > 1 ? rawArgs.slice(1) : rawArgs
+const args = rawArgs[0] === 'migrate' && rawArgs.length > 1
+  ? rawArgs.slice(1)
+  : rawArgs
 const command = args[0]
 
 const options: ModuleOptions = {

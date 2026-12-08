@@ -1,7 +1,7 @@
 import type { ModuleOptions } from '~/src/module'
-import { useRuntimeConfig } from '#imports'
 import { createDatabase } from 'db0'
 import { createError, defineEventHandler, getHeader } from 'h3'
+import { useRuntimeConfig } from '#imports'
 
 const getConnector = async (name: string) => {
   switch (name) {
