@@ -1110,9 +1110,9 @@
     fastq "^1.6.0"
 
 "@nuxt/cli@^4.1.1":
-  version "4.1.1"
-  resolved "https://registry.yarnpkg.com/@nuxt/cli/-/cli-4.1.1.tgz#8f6f1ea5102fa7254f9aa02b554dcf476e1654fe"
-  integrity sha512-QHFVeBB4XDpyHrAXYirSHH4++m1+T6Cg5jFCavGIXEdXnDZZ8rOmw+drF7lqhgoQLKIuRVf0awQfHmxN4Eth3w==
+  version "4.2.0"
+  resolved "https://registry.yarnpkg.com/@nuxt/cli/-/cli-4.2.0.tgz#3d16716f3ebd56ec97b8ef411a80f697bffc7307"
+  integrity sha512-2ivAus9ulQto83AHaHHghUqNaPONTrq7q+wn8Zuot+nNdNjDQztMCEM4PMn9BRkZeGmd/BFIRE+zpXbTrqxiTg==
   dependencies:
     "@clack/prompts" "^1.9.0"
     args-tokenizer "^0.3.0"
@@ -1123,7 +1123,7 @@
     exsolve "^1.2.0"
     fuzzysort "^4.0.2"
     get-port-please "^3.2.0"
-    my-bad "^1.3.0"
+    my-bad "^1.3.1"
     obug "^3.0.0"
     package-manager-detector "^1.9.0"
     pathe "^2.0.3"
@@ -1134,7 +1134,7 @@
     srvx "^1.0.8"
     std-env "^4.3.0"
     tinyclip "^1.0.3"
-    tinyexec "^1.3.1"
+    tinyexec "^1.4.0"
     uqr "^0.1.3"
     verkit "^0.5.0"
 
@@ -3797,10 +3797,15 @@ expect-type@^1.4.0:
   resolved "https://registry.yarnpkg.com/expect-type/-/expect-type-1.4.0.tgz#24edf7f0cc69a44d008567ba4594ab96f3c3a3d6"
   integrity sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==
 
-exsolve@^1.0.8, exsolve@^1.1.1, exsolve@^1.1.3, exsolve@^1.2.0:
+exsolve@^1.0.8, exsolve@^1.1.1:
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/exsolve/-/exsolve-1.2.0.tgz#b04645ff58c203984e2f06fd19d2551c914c78ca"
   integrity sha512-h1pQPR9XoeSMdntRNCjyTznaume4UpfXrULBnlkZ2CUM/G5eSa+pBByGldO5uR8dxbPC+OuJXsPPNf+JZ81ADg==
+
+exsolve@^1.1.3, exsolve@^1.2.0:
+  version "1.3.1"
+  resolved "https://registry.yarnpkg.com/exsolve/-/exsolve-1.3.1.tgz#611c44d4205ad161279309ad3a39233f911eb546"
+  integrity sha512-txD0+e6e5uj8ZIKtTgH4wl1ZuNgENMTx/LYtdUDZHUj0juUDGBJHG4NGL3hwoNNj362VGP6gI5KjkVniSqkm5g==
 
 fake-indexeddb@^6.2.7:
   version "6.2.9"
@@ -5278,7 +5283,7 @@ muggle-string@^1.0.4:
   resolved "https://registry.yarnpkg.com/muggle-string/-/muggle-string-1.0.6.tgz#0e2fec9edf4a67061ddb501b7c9941a0fbb17e9d"
   integrity sha512-kB/+YLCZXJP3ippQ1c3NG376og/Qz+pfojyYHKFQYf+2b43HJwGDy9tEY3HQfeAcrwqiuYg/Oe1ICQeNSviDTw==
 
-my-bad@^1.3.0, my-bad@^1.3.1:
+my-bad@^1.3.1:
   version "1.3.1"
   resolved "https://registry.yarnpkg.com/my-bad/-/my-bad-1.3.1.tgz#3f7a633122bf57528e1add0e9a0d3d801cf9029b"
   integrity sha512-fXJrmk58jNXr2jMqNFwwEkAJcAnLFO/6xnDsu9E4/vA3YZL5bdIsuXKSxvNZpxQU7pYI4nTTvN7k4pPMv51u9A==
@@ -6475,10 +6480,15 @@ spdx-license-ids@^3.0.0:
   resolved "https://registry.yarnpkg.com/spdx-license-ids/-/spdx-license-ids-3.0.24.tgz#550436df9dc7dcf5c29832ceda40256a9b00de3a"
   integrity sha512-cLS9TtWkIQFyLkJ3/5aFQAOHOSKTlOs/7WDut/XPSdjom1fJhUdkepeJAKXa9Y05+FabHd0sti+Et559vDtkpQ==
 
-srvx@1.0.8, srvx@^1.0.6, srvx@^1.0.8:
+srvx@1.0.8, srvx@^1.0.6:
   version "1.0.8"
   resolved "https://registry.yarnpkg.com/srvx/-/srvx-1.0.8.tgz#ebb17823f9e2ef535e48f42824384cabb2bd121e"
   integrity sha512-ngFS/J6St4PJfHRHGjr78xkPPtbyXtdMOLNE4x/XZunEK3OhV7aGUWMHf9WTUEy6wm1U0W4okkd82ZFFWRVQTw==
+
+srvx@^1.0.8:
+  version "1.0.10"
+  resolved "https://registry.yarnpkg.com/srvx/-/srvx-1.0.10.tgz#57c6eeeb0c227e560d644266200aed53069c8bb9"
+  integrity sha512-3kIzb8RHaNTTuQEy/9hgh/UQudSzqYP6kZzyzBBULm1D4kGbgBU867Q/2kCfWS0X3GZuVEgmOKcY0nAXXBePXg==
 
 statuses@^2.0.2, statuses@~2.0.2:
   version "2.0.2"
