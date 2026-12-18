@@ -325,14 +325,6 @@
     hashery "^1.5.1"
     keyv "^5.6.0"
 
-"@clack/core@1.5.1":
-  version "1.5.1"
-  resolved "https://registry.yarnpkg.com/@clack/core/-/core-1.5.1.tgz#2a071e7f47c2875814da8069ebb8100ac042d7aa"
-  integrity sha512-iHTrHA8MtVuLl2TfZySmcKv1qO2PoyC9Z7pfSDozEuV5vtY3/wcOPKJXlqJ5Oq2Cx5DDGQGAMVx6HZfRRoVEbQ==
-  dependencies:
-    fast-wrap-ansi "^0.2.0"
-    sisteransi "^1.0.5"
-
 "@clack/core@1.6.0":
   version "1.6.0"
   resolved "https://registry.yarnpkg.com/@clack/core/-/core-1.6.0.tgz#943babea58496602d92666be05ac14d1a703ab9b"
@@ -342,17 +334,7 @@
     fast-wrap-ansi "^0.2.0"
     sisteransi "^2.0.0"
 
-"@clack/prompts@1.8.1":
-  version "1.8.1"
-  resolved "https://registry.yarnpkg.com/@clack/prompts/-/prompts-1.8.1.tgz#39a134cae495843904b57cc1e8300ead81ae7830"
-  integrity sha512-dlT1m5e/0yUL0kRNcQn7yGLVThkgbB0Ga/1AmfDDC/8ik6AIiSf2QLQO2zPYvefsHP0aFgxO93cVLCCfDp7kzQ==
-  dependencies:
-    "@clack/core" "1.5.1"
-    fast-string-width "^3.0.2"
-    fast-wrap-ansi "^0.2.0"
-    sisteransi "^1.0.5"
-
-"@clack/prompts@^1.8.1", "@clack/prompts@^1.9.0":
+"@clack/prompts@1.9.0", "@clack/prompts@^1.8.1", "@clack/prompts@^1.9.0":
   version "1.9.0"
   resolved "https://registry.yarnpkg.com/@clack/prompts/-/prompts-1.9.0.tgz#23dfad8d03bf58330fc54a88f82e20d5fb7d110a"
   integrity sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==
@@ -1205,7 +1187,7 @@
     vite-plugin-vue-devtools "^9.0.0-rc.4"
     vite-plugin-vue-tracer "^1.7.0"
 
-"@nuxt/kit@4.7.1", "@nuxt/kit@^4.6.1", "@nuxt/kit@^4.6.3", "@nuxt/kit@^4.6.4", "@nuxt/kit@^4.7.1":
+"@nuxt/kit@4.7.1", "@nuxt/kit@^4.6.1", "@nuxt/kit@^4.6.4", "@nuxt/kit@^4.7.1":
   version "4.7.1"
   resolved "https://registry.yarnpkg.com/@nuxt/kit/-/kit-4.7.1.tgz#be9dde239e9750e8004996817b822a22a1003668"
   integrity sha512-Eiph7XezuOxO9aCPAkD0sSYqgRI66EKWcXXmeDg2+fni5xc5lVK6WMtVo1FbVnvzp60hyTwcYBkahqoecTpy6Q==
@@ -1348,27 +1330,27 @@
     std-env "^4.3.0"
 
 "@nuxt/test-utils@^4.0.0", "@nuxt/test-utils@^4.4.0":
-  version "4.4.0"
-  resolved "https://registry.yarnpkg.com/@nuxt/test-utils/-/test-utils-4.4.0.tgz#dda10b26dc86f5b5ebb8a7663da1b276058fd736"
-  integrity sha512-ptXsLEdlh676GVNDwFiFjAbttuTRUq3MBlJFGYqQQK4+IKS2Qo9dhxjqkckxFIuIoy5VjquZVARq+q+yKQR/6w==
+  version "4.5.0"
+  resolved "https://registry.yarnpkg.com/@nuxt/test-utils/-/test-utils-4.5.0.tgz#50483d9c7296afd25bc458140e2306449ae8d367"
+  integrity sha512-f+dZAoMuf8MIT6HQyzFlgACrIyskt27P+2BHoX3HT4dYWCLla8XL1yPpV76/uA0Ep3ky+SRnW/iD1rSQ8cwW9A==
   dependencies:
-    "@clack/prompts" "1.8.1"
+    "@clack/prompts" "1.9.0"
     "@nuxt/devtools-kit" "^3.4.4"
-    "@nuxt/kit" "^4.6.3"
+    "@nuxt/kit" "^4.7.1"
     consola "^3.4.2"
     defu "^6.1.7"
     exsolve "^1.2.0"
-    fake-indexeddb "^6.2.7"
+    fake-indexeddb "^6.2.9"
     get-port-please "^3.2.0"
     magic-string "^1.4.5"
     ofetch "^1.5.1"
     oxc-walker "^1.1.1"
-    package-manager-detector "^1.9.0"
+    package-manager-detector "^1.10.0"
     pathe "^2.0.3"
     perfect-debounce "^2.1.0"
     radix3 "^1.1.2"
     std-env "^4.3.0"
-    tinyexec "^1.3.1"
+    tinyexec "^1.5.1"
     ufo "^1.6.4"
     unplugin "^3.7.0"
     vitest-environment-nuxt "2.0.0"
@@ -1643,10 +1625,15 @@
   resolved "https://registry.yarnpkg.com/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.4.0.tgz#e1c525f758c75021aa9ba3727f437742a2b57490"
   integrity sha512-5o9rlhYacTJjg6lmW/FxDNzVUhXja0OIsEZ0eexT5aauCaFlWu4bv5zCt2ZcXq3Wq2C6RWSEHjBemldmwIOj4A==
 
-"@rolldown/pluginutils@^1.0.0", "@rolldown/pluginutils@^1.0.1", "@rolldown/pluginutils@^1.1.1":
+"@rolldown/pluginutils@^1.0.0", "@rolldown/pluginutils@^1.1.1":
   version "1.1.1"
   resolved "https://registry.yarnpkg.com/@rolldown/pluginutils/-/pluginutils-1.1.1.tgz#bdb13954851dc43ef5b03992618e0ed5e03c0598"
   integrity sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==
+
+"@rolldown/pluginutils@^1.0.1", "@rolldown/pluginutils@^1.1.2":
+  version "1.1.2"
+  resolved "https://registry.yarnpkg.com/@rolldown/pluginutils/-/pluginutils-1.1.2.tgz#938f93995261db0ba95104e81a6e3524b6eb5697"
+  integrity sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==
 
 "@rollup/plugin-alias@^5.1.1":
   version "5.1.1"
@@ -3797,12 +3784,17 @@ expect-type@^1.4.0:
   resolved "https://registry.yarnpkg.com/expect-type/-/expect-type-1.4.0.tgz#24edf7f0cc69a44d008567ba4594ab96f3c3a3d6"
   integrity sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==
 
-exsolve@^1.0.8, exsolve@^1.1.1, exsolve@^1.1.3, exsolve@^1.2.0:
+exsolve@^1.0.8, exsolve@^1.1.1, exsolve@^1.1.3:
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/exsolve/-/exsolve-1.2.0.tgz#b04645ff58c203984e2f06fd19d2551c914c78ca"
   integrity sha512-h1pQPR9XoeSMdntRNCjyTznaume4UpfXrULBnlkZ2CUM/G5eSa+pBByGldO5uR8dxbPC+OuJXsPPNf+JZ81ADg==
 
-fake-indexeddb@^6.2.7:
+exsolve@^1.2.0:
+  version "1.3.1"
+  resolved "https://registry.yarnpkg.com/exsolve/-/exsolve-1.3.1.tgz#611c44d4205ad161279309ad3a39233f911eb546"
+  integrity sha512-txD0+e6e5uj8ZIKtTgH4wl1ZuNgENMTx/LYtdUDZHUj0juUDGBJHG4NGL3hwoNNj362VGP6gI5KjkVniSqkm5g==
+
+fake-indexeddb@^6.2.9:
   version "6.2.9"
   resolved "https://registry.yarnpkg.com/fake-indexeddb/-/fake-indexeddb-6.2.9.tgz#137b8c54d76f61ecbc45d8703cbf0ffa753ab056"
   integrity sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==
@@ -4208,7 +4200,12 @@ ignore@^5.2.0, ignore@^5.3.2:
   resolved "https://registry.yarnpkg.com/ignore/-/ignore-5.3.2.tgz#3cd40e729f3643fd87cb04e50bf0eb722bc596f5"
   integrity sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==
 
-ignore@^7.0.17, ignore@^7.0.5:
+ignore@^7.0.17:
+  version "7.0.18"
+  resolved "https://registry.yarnpkg.com/ignore/-/ignore-7.0.18.tgz#46a828e3759205d8ec2ef0fa63cd368319e5be1c"
+  integrity sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==
+
+ignore@^7.0.5:
   version "7.0.17"
   resolved "https://registry.yarnpkg.com/ignore/-/ignore-7.0.17.tgz#53766c7486ac0b5a1449076bcf081bae0341436a"
   integrity sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==
@@ -4649,10 +4646,17 @@ magic-string@^0.30.17, magic-string@^0.30.19, magic-string@^0.30.21, magic-strin
   dependencies:
     "@jridgewell/sourcemap-codec" "^1.5.5"
 
-magic-string@^1.0.0, magic-string@^1.1.0, magic-string@^1.2.0, magic-string@^1.2.3, magic-string@^1.3.1, magic-string@^1.4.5:
+magic-string@^1.0.0, magic-string@^1.1.0, magic-string@^1.2.0, magic-string@^1.2.3, magic-string@^1.3.1:
   version "1.4.5"
   resolved "https://registry.yarnpkg.com/magic-string/-/magic-string-1.4.5.tgz#201c852d51eb0664d6f66cf7ab93b20b416e48d9"
   integrity sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==
+  dependencies:
+    "@jridgewell/sourcemap-codec" "^1.6.0"
+
+magic-string@^1.4.5:
+  version "1.5.1"
+  resolved "https://registry.yarnpkg.com/magic-string/-/magic-string-1.5.1.tgz#f58c9fa55286a043b203e24e77316e347440ccb8"
+  integrity sha512-moag5MKy0yEu7j9XCuhob2sKCCnflNEAS3hIDi1Pra8zmU+V+A2rLXYzIvibdYWyAXW6ZPhYBMcgGsweR+uEWA==
   dependencies:
     "@jridgewell/sourcemap-codec" "^1.6.0"
 
@@ -5637,7 +5641,7 @@ p-locate@^5.0.0:
   dependencies:
     p-limit "^3.0.2"
 
-package-manager-detector@^1.8.0, package-manager-detector@^1.9.0:
+package-manager-detector@^1.10.0, package-manager-detector@^1.8.0, package-manager-detector@^1.9.0:
   version "1.10.0"
   resolved "https://registry.yarnpkg.com/package-manager-detector/-/package-manager-detector-1.10.0.tgz#815bb3367702384c6f48d044ccc1c4f99bcc7048"
   integrity sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==
@@ -6414,11 +6418,6 @@ signal-exit@^4.1.0:
   resolved "https://registry.yarnpkg.com/signal-exit/-/signal-exit-4.1.0.tgz#952188c1cbd546070e2dd20d0f41c0ae0530cb04"
   integrity sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==
 
-sisteransi@^1.0.5:
-  version "1.0.5"
-  resolved "https://registry.yarnpkg.com/sisteransi/-/sisteransi-1.0.5.tgz#134d681297756437cc05ca01370d3a7a571075ed"
-  integrity sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==
-
 sisteransi@^2.0.0:
   version "2.0.1"
   resolved "https://registry.yarnpkg.com/sisteransi/-/sisteransi-2.0.1.tgz#e35ee866d04987fc861b13305f6efb2e0d8896db"
@@ -6667,7 +6666,7 @@ tinyclip@^1.0.3:
   resolved "https://registry.yarnpkg.com/tinyclip/-/tinyclip-1.0.3.tgz#828333bd904eca37e60363ce21d888e21d6351c3"
   integrity sha512-nTv2raKFMzGG6JJp0lpNDsRPdfFE6UHlu2rVEjXo8vkx1ZS3LW2CVXqIaLu8xZlu+6tbFs9V58Qc/Jmk/Ii7wA==
 
-tinyexec@^1.2.4, tinyexec@^1.3.1, tinyexec@^1.4.0:
+tinyexec@^1.2.4, tinyexec@^1.3.1, tinyexec@^1.4.0, tinyexec@^1.5.1:
   version "1.5.1"
   resolved "https://registry.yarnpkg.com/tinyexec/-/tinyexec-1.5.1.tgz#e82b1a23469fd53ea259c55b0c3fca77c539f234"
   integrity sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==
@@ -6928,13 +6927,23 @@ unplugin@^2.3.11:
     picomatch "^4.0.3"
     webpack-virtual-modules "^0.6.2"
 
-unplugin@^3.0.0, unplugin@^3.3.0, unplugin@^3.7.0:
+unplugin@^3.0.0, unplugin@^3.3.0:
   version "3.7.0"
   resolved "https://registry.yarnpkg.com/unplugin/-/unplugin-3.7.0.tgz#d3780c9c0f886fd84ea3a3ae961210cf8545f256"
   integrity sha512-GrM2uq3DQo3hvLU2FjeYhooJ8BY9N6j1Fbzgx7Pta3VVJevsD3VP4dPjZkZOS0mLvN8w9zzr9OlP+31bSMyuLw==
   dependencies:
     "@jridgewell/remapping" "^2.3.5"
     "@rolldown/pluginutils" "^1.0.1"
+    picomatch "^4.0.7"
+    webpack-virtual-modules "^0.6.2"
+
+unplugin@^3.7.0:
+  version "3.8.0"
+  resolved "https://registry.yarnpkg.com/unplugin/-/unplugin-3.8.0.tgz#80592629f620143b2db1430c026ccbd27818c879"
+  integrity sha512-41GuRch/ihay31XndI1aSC1hvZm8a2JcqlWrC+YJjwIDSbnjALsSlii0uKJ9p0SIUjrlz1yZkZMaZ3dyiId3tg==
+  dependencies:
+    "@jridgewell/remapping" "^2.3.5"
+    "@rolldown/pluginutils" "^1.1.2"
     picomatch "^4.0.7"
     webpack-virtual-modules "^0.6.2"
 
