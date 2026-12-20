@@ -137,7 +137,8 @@ async function lookup(db: Database, token: string): Promise<Lookup> {
 
 export default defineEventHandler(async (event) => {
   const path = event.path.split('?')[0]
-  if (!path.startsWith('/api/'))
+  // `/api` itself too: it is served by `server/api/index`
+  if (path !== '/api' && !path.startsWith('/api/'))
     return
 
   const options = useAuthOptions()

@@ -14,6 +14,7 @@ export default defineNuxtConfig({
       'GET:/api/orders/[id]',
       'GET:/api/v1.status',
       'GET:/api/a+b',
+      'POST:/api',
     ],
     connector: {
       name: 'sqlite',

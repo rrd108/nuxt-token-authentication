@@ -80,6 +80,24 @@ describe('middleware', async () => {
     expect((response as any).result).toBe('Gauranga')
   })
 
+  it('protects the bare /api path, with or without a trailing slash', async () => {
+    for (const path of ['/api', '/api/', '/api?q=test']) {
+      const error = await $fetch(path).catch(err => err)
+      expect(error.statusCode, path).toBe(401)
+      expect(error.statusMessage, path).toBe('Missing Authentication header')
+    }
+
+    const response = await $fetch<any>('/api', {
+      headers: { token: 'Gauranga%TestToken0123456789' },
+    })
+    expect(response.result).toBe('api index')
+  })
+
+  it('allows the bare /api path when it is a noAuthRoute', async () => {
+    const response = await $fetch<any>('/api', { method: 'POST' })
+    expect(response.result).toBe('api index post')
+  })
+
   it('treats regex characters in noAuthRoutes literally', async () => {
     expect((await $fetch<any>('/api/v1.status')).result).toBe('v1.status')
     expect((await $fetch<any>('/api/a+b')).result).toBe('a+b')

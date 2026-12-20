@@ -129,7 +129,7 @@ await $fetch("/api/orders", {
 });
 ```
 
-Every `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api/` (e.g. `server/routes/`) are not protected.
+Every `/api` and `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api` (e.g. `server/routes/`) are not protected.
 
 ## Server helpers
 
