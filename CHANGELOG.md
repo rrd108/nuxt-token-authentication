@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.0.1
+
+[compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.0.0...v2.0.1)
+
+### 🩹 Fixes
+
+- Reject blank and too-short tokens before any lookup ([7cbc3b7](https://github.com/rrd108/nuxt-token-authentication/commit/7cbc3b7))
+- Require a token for the bare /api path ([3a3f2c7](https://github.com/rrd108/nuxt-token-authentication/commit/3a3f2c7))
+
+### ❤️ Contributors
+
+- Rrd108 ([@rrd108](https://github.com/rrd108))
+
 ## v2.0.0
 
 [compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v1.3.0...v2.0.0)
