@@ -5,7 +5,7 @@ import { createError, defineEventHandler, getCookie, getHeader } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { assertNotRateLimited, recordFailedAttempt } from '../lib/rateLimit'
 import { assertSameOrigin, sessionCookieName } from '../lib/session'
-import { findToken, findUser, isExpired, issuedFor } from '../lib/tokens'
+import { findToken, findUser, isExpired, isPlausibleToken, issuedFor } from '../lib/tokens'
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -111,7 +111,8 @@ async function lookup(db: Database, token: string): Promise<Lookup> {
   if (options.legacyTokens) {
     let rows: Record<string, unknown>[] | undefined
     try {
-      ({ rows } = await db.sql`SELECT * FROM {${options.authTable}} WHERE {${options.tokenField}} = ${token} LIMIT 1`)
+      // `<> ''`: never match an empty legacy token, whatever the collation does with spaces
+      ({ rows } = await db.sql`SELECT * FROM {${options.authTable}} WHERE {${options.tokenField}} = ${token} AND {${options.tokenField}} <> '' LIMIT 1`)
     }
     catch (error) {
       // Both lookups failed: probably the connection, let the caller reconnect
@@ -153,9 +154,16 @@ export default defineEventHandler(async (event) => {
 
   await assertNotRateLimited(event)
 
+  // Blank or too short: never looked up, see `isPlausibleToken`
+  const { token } = credentials
+  if (!isPlausibleToken(token)) {
+    await recordFailedAttempt(event)
+    throw createError({ statusCode: 401, statusMessage: 'Authentication error' })
+  }
+
   const current = useDb()
   const found: Lookup = await current
-    .then(db => lookup(db, credentials.token))
+    .then(db => lookup(db, token))
     .catch((error) => {
       console.error({ error })
       resetDb(current)

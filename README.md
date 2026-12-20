@@ -79,7 +79,7 @@ Only `tokenHeader` and `prefix` are exposed to the client, at `useRuntimeConfig(
 
 > **Upgrading from 1.x:** earlier versions put all options, including the database connector options, into the public runtime config. Public runtime config is sent to the browser with every page, so if you use MySQL or PostgreSQL, **rotate your database password** after upgrading. Change `useRuntimeConfig().public.nuxtTokenAuthentication` to `useRuntimeConfig().nuxtTokenAuthentication` in your server code.
 >
-> Tokens stored in your users table keep working (`legacyTokens: true`), but they never expire and have every ability. Issue new tokens with `createToken` on the next login, then set `legacyTokens: false`.
+> Tokens stored in your users table keep working (`legacyTokens: true`), but they never expire and have every ability. Issue new tokens with `createToken` on the next login, then set `legacyTokens: false`. Tokens shorter than 8 characters (after trimming whitespace) are rejected without a lookup, legacy ones included, and an empty `tokenField` value never matches.
 >
 > Rate limiting is now active (it was an option without effect in 1.x). **Behind a reverse proxy** (nginx, a load balancer, ...) every request comes from the proxy's IP, so set `trustProxy: true` (or the number of proxies, e.g. `2` for a CDN in front of nginx) if the proxies set `X-Forwarded-For`, or a few bad tokens from anyone block all your users. The module logs a warning when it sees this header while `trustProxy` is off.
 >

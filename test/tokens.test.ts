@@ -12,9 +12,12 @@ const now = () => Math.floor(Date.now() / 1000)
 beforeAll(async () => {
   await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
   await db.sql`DROP TABLE IF EXISTS users`
-  await db.sql`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password TEXT, token TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`
+  // COLLATE RTRIM ignores trailing spaces like MySQL's PAD SPACE collations: there `' ' = ''`
+  await db.sql`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, password TEXT, token TEXT COLLATE RTRIM, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`
   await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (1, 'Gauranga', 'g@example.com', 'secret-hash', 'legacy-token-1')`
   await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (2, 'Nitai', 'n@example.com', 'secret-hash', NULL)`
+  // Empty string instead of NULL in the legacy column
+  await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (9, 'Jagai', 'j@example.com', 'secret-hash', '')`
 })
 afterAll(async () => {
   await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
@@ -134,6 +137,43 @@ describe('tokens', async () => {
         tokenId: null,
         abilities: ['*'],
       })
+    })
+  })
+
+  describe('blank and malformed tokens', () => {
+    it('does not let a whitespace cookie reach a user with an empty legacy token', async () => {
+      for (const cookie of ['auth_token=%20', 'auth_token=%20%20%20', 'auth_token=%09']) {
+        const res = await request('GET', '/api/me', {
+          headers: { Cookie: cookie },
+        })
+        expect(res.status, cookie).toBe(401)
+      }
+    })
+
+    it('rejects short and blank-looking header tokens', async () => {
+      for (const token of ['abc', 'legacy', '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0']) {
+        const res = await request('GET', '/api/me', withToken(token))
+        expect(res.status, JSON.stringify(token)).toBe(401)
+      }
+    })
+
+    it('rejects blank, short and non-text refresh tokens with 401', async () => {
+      for (const refreshToken of [
+        '',
+        '   ',
+        'short',
+        42,
+        {},
+        [
+          'x'.repeat(43),
+        ],
+        null,
+      ]) {
+        const res = await request('POST', '/api/refresh', {
+          body: { refreshToken },
+        })
+        expect(res.status, JSON.stringify(refreshToken)).toBe(401)
+      }
     })
   })
 

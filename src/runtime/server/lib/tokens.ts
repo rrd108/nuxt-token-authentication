@@ -43,6 +43,17 @@ const parseAbilities = (value: unknown): string[] => {
   }
 }
 
+/**
+ * Shortest token the module looks up. Issued tokens are 43 characters; this only keeps
+ * blank and trivially short values (`''`, `' '`) away from the database, where some
+ * collations (MySQL PAD SPACE) would match them against an empty legacy token.
+ */
+const MIN_TOKEN_LENGTH = 8
+
+/** Whether the value is worth looking up: a string with at least `MIN_TOKEN_LENGTH` non-blank characters */
+export const isPlausibleToken = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length >= MIN_TOKEN_LENGTH
+
 export const isExpired = (row: TokenRow) => row.expiresAt !== null && row.expiresAt <= now()
 
 export async function findUser(db: Database, userId: string): Promise<Record<string, unknown> | undefined> {

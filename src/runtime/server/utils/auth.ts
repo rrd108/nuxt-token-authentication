@@ -3,7 +3,7 @@ import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
-import { findToken, findUser, isExpired, issuedFor, issueTokens, tokenCan } from '../lib/tokens'
+import { findToken, findUser, isExpired, isPlausibleToken, issuedFor, issueTokens, tokenCan } from '../lib/tokens'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -30,7 +30,8 @@ export const createToken = (userId: string | number, options?: CreateTokenOption
  */
 export const refreshToken = (plainRefreshToken: string): Promise<IssuedTokens> =>
   withDb(async (db) => {
-    const row = plainRefreshToken
+    // Often straight from the request body: may be blank or not a string at all
+    const row = isPlausibleToken(plainRefreshToken)
       ? await findToken(db, plainRefreshToken, 'refresh')
       : undefined
     const user = row && !isExpired(row)
