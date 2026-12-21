@@ -12,7 +12,7 @@ export interface TokenRow {
   userId: string
   /** The user's `created_at` when the token was issued, see `userStamp` */
   userCreatedAt: string | null
-  /** Shared by the tokens of one login, `null` for tokens issued before 2.0.2 */
+  /** Shared by the tokens of one login, `null` for tokens issued before 2.1.0 */
   pairId: string | null
   name: string
   type: TokenType

@@ -14,6 +14,7 @@ This Nuxt module protects your Nuxt server API routes with tokens: hashed, expir
 - **Abilities:** limit what a token may do, check it with `requireAbility(event, 'admin')`.
 - **Header or cookie:** send the token in a header, or keep it in an httpOnly cookie (with CSRF protection).
 - **Rate limiting:** clients sending unknown tokens are blocked for a while.
+- **WebSockets:** check the token of an upgrade with `authenticateUpgrade(request)`.
 - **Databases:** SQLite, MySQL and PostgreSQL through [db0](https://db0.unjs.io).
 
 ## Quick Setup
@@ -142,6 +143,8 @@ A `noAuthRoutes` entry with a `[param]` segment exempts only the route it names,
 | `GET /api/orders/123` | `server/api/orders/[id].get.ts` | not required |
 | `GET /api/orders/export` | `server/api/orders/export.get.ts` | **required**, unless you also list `GET:/api/orders/export` |
 | `GET /api/orders/123`, without an `orders/[id]` route | a catch-all, e.g. `server/api/[...path].ts` | **required** |
+
+> **Upgrading from 2.0.1 or earlier:** a `[param]` entry used to exempt every path that fits the pattern, so the last two requests in the table needed no token. If one of your public routes answers `401` after upgrading, add an entry that names it.
 
 The param name does not have to be the same as in the file name. A catch-all entry (`GET:/api/files/[...slug]`) exempts its route for a single segment only: `/api/files/a`, but not `/api/files/a/b`.
 
@@ -309,6 +312,9 @@ yarn lint
 # Run Vitest
 yarn test
 yarn test:watch
+
+# Check the types of the module, the test fixtures and the playground
+yarn test:types
 
 # Release new version
 yarn release

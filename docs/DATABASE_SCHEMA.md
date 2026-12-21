@@ -64,7 +64,7 @@ CREATE INDEX personal_access_tokens_user_id ON personal_access_tokens (user_id);
 - `id`: Primary key
 - `user_id`: `id` of the user in `authTable` (stored as text, so any id type works)
 - `user_created_at`: the user's `created_at` when the token was issued. Tokens whose value no longer matches (the user was deleted and the id reused) are rejected. `NULL` when `authTable` has no `created_at` column.
-- `pair_id`: Shared by all tokens of one login, also after refreshing. Logging out deletes every row with the same value. `NULL` for tokens issued before 2.0.2, where logging out deletes only the access token and leaves the refresh token valid. Added automatically to tables created by earlier versions.
+- `pair_id`: Shared by all tokens of one login, also after refreshing. Logging out deletes every row with the same value. `NULL` for tokens issued before 2.1.0, where logging out deletes only the access token and leaves the refresh token valid. Added automatically to tables created by earlier versions.
 - `name`: Label of the token, e.g. a device name
 - `token`: SHA-256 hash of the token. The plain token is never stored.
 - `type`: `access` or `refresh`. Refresh tokens are rejected as access tokens.
@@ -145,7 +145,9 @@ CREATE TABLE migrations (
 
 ### Running Migrations
 
-#### Using the CLI
+The CLI only works with SQLite. It does not read your Nuxt config: it always uses the database at `./data/db.sqlite3`, relative to the directory you run it in, and the default table names (`users`, `personal_access_tokens`).
+
+You do not need it for the token table: with every connector, the module creates that table and adds missing columns on first use.
 
 ```bash
 # Run all pending migrations
@@ -161,26 +163,9 @@ npx nuxt-token-authentication migrate rollback
 npx nuxt-token-authentication migrate rollback 3
 ```
 
-#### Programmatically
-
-```typescript
-import { useDatabaseService } from "nuxt-token-authentication/server/database";
-
-const dbService = useDatabaseService(options);
-
-// Run migrations
-await dbService.runMigrations();
-
-// Check status
-const status = await dbService.getMigrationStatus();
-
-// Rollback
-await dbService.rollbackMigrations(1);
-```
-
 ### Migration Lifecycle
 
-1. **Development**: Create new migration files in `src/runtime/server/database/migrations/`
+1. **Development**: Add new migrations to `src/runtime/server/database/migrations.ts`
 2. **Testing**: Run migrations in test environment
 3. **Production**: Run migrations during deployment
 4. **Rollback**: Use rollback commands if needed
@@ -234,7 +219,7 @@ export default defineNuxtConfig({
 
 ## Best Practices
 
-1. **Always run migrations** before starting your application
+1. **Run migrations** before starting your application, if you use the CLI
 2. **Backup your database** before running migrations in production
 3. **Test migrations** in a staging environment first
 4. **Use meaningful migration names** for better tracking
@@ -249,19 +234,6 @@ export default defineNuxtConfig({
 2. **Database locked**: Ensure no other processes are using the database
 3. **Permission denied**: Check file/directory permissions for SQLite
 4. **Connection failed**: Verify database connection settings
-
-### Debugging
-
-Enable debug logging to see detailed migration information:
-
-```typescript
-// In your Nuxt config
-export default defineNuxtConfig({
-  nuxtTokenAuthentication: {
-    debug: true, // Enable debug logging
-  },
-});
-```
 
 ## Next Steps
 
