@@ -39,6 +39,7 @@ describe('routeRules proxies that can match /api', () => {
   it.each([
     '/api',
     '/api/ext',
+    '//api/**',
     '/**',
     '/*/ext/**',
     '/:section/ext',

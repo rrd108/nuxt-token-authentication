@@ -156,11 +156,12 @@ To protect a proxy, replace the rule with a server route, which runs after the t
 export default defineEventHandler((event) => {
   const { pathname, search } = getRequestURL(event);
   // Append the path, do not resolve it with `new URL(path, base)`: `//evil.example` would change the host
-  return proxyRequest(event, `https://backend.example${pathname.replace(/^\/api\/ext/, "")}${search}`);
+  const target = `https://backend.example${pathname.replace(/^\/api\/ext/, "")}${search}`;
+  return proxyRequest(event, target);
 });
 ```
 
-`proxyRequest` forwards the request headers, including the user's token or session cookie. If the backend should not get them, override them: `proxyRequest(event, target, { headers: { token: "", cookie: "" } })`.
+`proxyRequest` forwards the request headers, including the user's token or session cookie. If the backend should not get them, override them with the name of your `tokenHeader`: `proxyRequest(event, target, { headers: { [tokenHeader]: "", cookie: "" } })`.
 
 If the proxy is meant to be public, move it out of `/api` (e.g. `/ext/**`). A `noAuthRoutes` entry has no effect on it and does not silence the warning.
 
