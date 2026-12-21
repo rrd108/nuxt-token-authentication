@@ -51,4 +51,12 @@ describe('rate limiting behind a proxy, without a legacy token column', async ()
   it('keeps other clients behind the same proxy unaffected', async () => {
     expect((await viaProxy('203.0.113.8', 'wrong-x')).status).toBe(401)
   })
+
+  it('counts the addresses of one IPv6 /64 as one client', async () => {
+    for (let i = 1; i <= 3; i++)
+      expect((await viaProxy(`2001:db8:1:2::${i}`, `wrong-v6-${i}`)).status).toBe(401)
+
+    expect((await viaProxy('2001:db8:1:2:a:b:c:d', 'wrong-v6-4')).status).toBe(429)
+    expect((await viaProxy('2001:db8:1:3::1', 'wrong-v6-5')).status).toBe(401)
+  })
 })

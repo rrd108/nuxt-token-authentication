@@ -45,7 +45,7 @@ export interface ModuleOptions {
    */
   hiddenUserColumns?: string[]
 
-  /** Limit failed authentication attempts per client IP */
+  /** Limit failed authentication attempts per client IP (IPv6: per /64 prefix) */
   rateLimiting?: {
     enabled: boolean
     maxAttempts: number

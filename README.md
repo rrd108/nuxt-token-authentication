@@ -62,7 +62,7 @@ All options, with their defaults:
 | `legacyTokens` | `true` | Also accept plain-text tokens from `authTable.tokenField` (1.x style). |
 | `tokenField` | `'token'` | Column holding legacy tokens. |
 | `hiddenUserColumns` | `['password']` | Columns left out of `event.context.auth.user`. `password` and `tokenField` are always left out. |
-| `rateLimiting` | `{ enabled: true, maxAttempts: 5, decayMinutes: 1 }` | Failed attempts per client IP before answering `429`. |
+| `rateLimiting` | `{ enabled: true, maxAttempts: 5, decayMinutes: 1 }` | Failed attempts per client IP (IPv6: per /64 prefix) before answering `429`. |
 | `trustProxy` | `false` | Behind reverse proxies: `true` for one proxy, or the number of proxies. The client IP is then read from `X-Forwarded-For`. Only enable it if your proxies set that header. |
 | `sessionGuard` | `'token'` | Read the token from the header (`'token'`), the session cookie (`'session'`) or both (`'both'`). |
 | `sessionCookie` | `{ name: 'auth_token', sameSite: 'lax', secure: true }` | Session cookie settings. The cookie is always `httpOnly`. |
@@ -257,17 +257,23 @@ It applies the rules of the middleware (header or cookie as set in `sessionGuard
 
 - It requires a token wherever you call it, also outside `/api`, unless `noAuthRoutes` has a `GET` entry for the path. Then `peer.context.auth` is not set.
 - With `csrfProtection`, upgrades authenticated by the cookie must come from your own origin, although they are `GET` requests. Otherwise other sites could open a socket in the name of your user.
-- The client IP for rate limiting is only known on the Node.js server, or with `trustProxy`. Elsewhere failed upgrades are not limited.
+- The client IP for rate limiting is only known on the Node.js server, or with `trustProxy`. Elsewhere all upgrades share one limit, see [below](#rate-limiting).
 
 Browsers cannot set headers on a `WebSocket`, so browser clients need the [cookie session](#cookie-session). The token is checked only once, at the upgrade: a socket stays open after the token expires or is revoked, unless you close it.
 
 ### Rate limiting
 
 A client IP that sends `maxAttempts` unknown tokens within `decayMinutes` gets `429 Too Many Requests` (with `Retry-After`) until the window ends. Requests without a token and expired tokens are not counted.
+IPv6 clients are counted by their /64 prefix, because one client can usually use every address in it.
 The counters live in Nitro storage, in memory by default. With several server instances, mount a shared driver (e.g. Redis) in `nitro.storage`.
 
 Behind a reverse proxy, set `trustProxy: true` (one proxy) or the number of proxies, so the client IP is read from `X-Forwarded-For`; otherwise all clients share the proxy's IP and block each other. The header is read **from the right**: each proxy appends the address it received the request from, while the entries on the left come from the client and can be forged. Expired counters are removed from the storage once a minute.
 The limit is approximate: requests arriving at the same moment can each get through before the counter is updated. Tokens created by `createToken` (256 random bits) cannot be guessed anyway; the limit mostly protects legacy tokens.
+
+Requests without a known client IP share one limit, so failed attempts of one of them block all of them for a while:
+
+- Calls to your API from the server. `useFetch` and `event.$fetch` (or `useRequestFetch()`) pass on the request they are made for, so they are counted as its client. The plain `$fetch` does not: use the others when you forward the token of a client.
+- Platforms that do not tell Nitro the client IP. Set `trustProxy` there if they send `X-Forwarded-For`.
 
 ## Implementing Route Access Control
 

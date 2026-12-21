@@ -70,4 +70,18 @@ describe('rate limiting (maxAttempts: 3) and legacyTokens: false', async () => {
   it('blocks the client IP even with a valid token while limited', async () => {
     expect((await me(valid)).status).toBe(429)
   })
+
+  // `event.$fetch`, as in `useFetch`
+  it('counts internal calls made for a request as its client', async () => {
+    const res = await request('GET', `/internal?withEvent=1&token=${valid}`)
+    expect(res.body).toEqual({ status: 429 })
+  })
+
+  it('limits internal calls without a known client together', async () => {
+    const internal = async (token: string) => (await request('GET', `/internal?token=${token}`)).body.status
+    expect(await internal(valid)).toBe(200)
+    for (let i = 0; i < 3; i++)
+      expect(await internal(`wrong-internal-${i}`)).toBe(401)
+    expect(await internal(valid)).toBe(429)
+  })
 })
