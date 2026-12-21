@@ -131,7 +131,7 @@ await $fetch("/api/orders", {
 
 Every `/api` and `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api` (e.g. `server/routes/`) are not protected.
 
-[WebSocket upgrades](#websockets) under `/api` never reach the token check, because Nitro handles them without middleware.
+Two kinds of requests under `/api` never reach the token check, because Nitro handles them before or without middleware: [`routeRules` proxies](#routerules-proxies) and [WebSocket upgrades](#websockets).
 
 ### Routes without authentication
 
@@ -144,6 +144,25 @@ A `noAuthRoutes` entry with a `[param]` segment exempts only the route it names,
 | `GET /api/orders/123`, without an `orders/[id]` route | a catch-all, e.g. `server/api/[...path].ts` | **required** |
 
 The param name does not have to be the same as in the file name. A catch-all entry (`GET:/api/files/[...slug]`) exempts its route for a single segment only: `/api/files/a`, but not `/api/files/a/b`.
+
+### `routeRules` proxies
+
+Nitro serves `proxy` route rules before any middleware, so **a proxy that matches `/api` is served without a token**. The module warns about such rules (in `routeRules` or `nitro.routeRules`) when Nuxt starts or builds.
+
+To protect a proxy, replace the rule with a server route, which runs after the token check:
+
+```ts
+// server/api/ext/[...path].ts, instead of routeRules: { "/api/ext/**": { proxy: "https://backend.example/**" } }
+export default defineEventHandler((event) => {
+  const { pathname, search } = getRequestURL(event);
+  // Append the path, do not resolve it with `new URL(path, base)`: `//evil.example` would change the host
+  return proxyRequest(event, `https://backend.example${pathname.replace(/^\/api\/ext/, "")}${search}`);
+});
+```
+
+`proxyRequest` forwards the request headers, including the user's token or session cookie. If the backend should not get them, override them: `proxyRequest(event, target, { headers: { token: "", cookie: "" } })`.
+
+If the proxy is meant to be public, move it out of `/api` (e.g. `/ext/**`). A `noAuthRoutes` entry has no effect on it and does not silence the warning.
 
 ## Server helpers
 

@@ -5,8 +5,10 @@ import {
   addTypeTemplate,
   createResolver,
   defineNuxtModule,
+  useLogger,
 } from '@nuxt/kit'
 import defu from 'defu'
+import { findApiProxies } from './routeRules'
 
 // Module options TypeScript interface definition
 export interface ModuleOptions {
@@ -133,6 +135,17 @@ export default defineNuxtModule<ModuleOptions>().with({
     addServerHandler({
       middleware: true,
       handler: resolver.resolve('./runtime/server/middleware/tokenAuth'),
+    })
+
+    // Not `nuxt.options.routeRules`: Nitro's are merged with `nitro.routeRules` and the rules of
+    // other modules
+    nuxt.hook('nitro:init', (nitro) => {
+      const proxies = findApiProxies(nitro.options.routeRules)
+      if (proxies.length) {
+        useLogger('nuxt-token-authentication').warn(
+          `Requests to these \`routeRules\` proxies are served without a token: ${proxies.map(route => `\`${route}\``).join(', ')}. Nitro runs them before the token check. To protect one, replace it with a server route that calls \`proxyRequest\`; if it is meant to be public, move it out of \`/api\`.`,
+        )
+      }
     })
 
     addServerImports(serverHelpers.map(name => ({
