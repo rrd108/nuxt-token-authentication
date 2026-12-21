@@ -58,7 +58,7 @@ All options, with their defaults:
 | `tokenTable` | `'personal_access_tokens'` | Table of hashed tokens. Created automatically. |
 | `tokenExpiration` | `3600` (1 hour) | Access token lifetime in seconds, `0` for no expiry. |
 | `refreshTokenExpiration` | `2592000` (30 days) | Refresh token lifetime in seconds, `0` to not issue refresh tokens. |
-| `tokenAbilities` | `['*']` | Abilities of new tokens. `'*'` grants every ability. |
+| `tokenAbilities` | `['*']` | Abilities of new tokens. `'*'` grants every ability. A list in `runtimeConfig.nuxtTokenAuthentication` replaces this one. |
 | `legacyTokens` | `true` | Also accept plain-text tokens from `authTable.tokenField` (1.x style). |
 | `tokenField` | `'token'` | Column holding legacy tokens. |
 | `hiddenUserColumns` | `['password']` | Columns left out of `event.context.auth.user`. `password` and `tokenField` are always left out. |

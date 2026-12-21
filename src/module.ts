@@ -86,6 +86,7 @@ export const defaultOptions = {
   refreshTokenExpiration: 60 * 60 * 24 * 30, // 30 days
   // tokenAbilities has no default here on purpose: defaults are merged with defu,
   // which concatenates arrays, so ['*'] would be added to every user-defined list.
+  // `setup` falls back to ['*'].
   legacyTokens: true,
   tokenField: 'token',
   // defu merges a user-defined list with this one, so 'password' always stays hidden
@@ -130,8 +131,6 @@ export default defineNuxtModule<ModuleOptions>().with({
   setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
 
-    options.tokenAbilities ??= ['*']
-
     addServerHandler({
       middleware: true,
       handler: resolver.resolve('./runtime/server/middleware/tokenAuth'),
@@ -170,10 +169,12 @@ export default defineNuxtModule<ModuleOptions>().with({
     // Server-only: contains the database connector options (credentials).
     // Cast: Nuxt generates this type from the values of the last prepared app, so it has
     // e.g. the sqlite `path` as a required connector option, which mysql does not use.
-    nuxt.options.runtimeConfig.nuxtTokenAuthentication = defu(
-      nuxt.options.runtimeConfig.nuxtTokenAuthentication as Partial<ModuleOptions> | undefined,
-      options,
-    ) as typeof nuxt.options.runtimeConfig.nuxtTokenAuthentication
+    const configured = nuxt.options.runtimeConfig.nuxtTokenAuthentication as Partial<ModuleOptions> | undefined
+    nuxt.options.runtimeConfig.nuxtTokenAuthentication = {
+      ...defu(configured, options),
+      // Not merged: defu would add the abilities of the other list to a restricted one
+      tokenAbilities: configured?.tokenAbilities ?? options.tokenAbilities ?? ['*'],
+    } as typeof nuxt.options.runtimeConfig.nuxtTokenAuthentication
 
     // Only what the client needs to send the token. Never put connector options here:
     // public runtime config is serialized into every rendered page.
