@@ -113,6 +113,7 @@ const serverHelpers = [
   'requireAbility',
   'setAuthCookie',
   'clearAuthCookie',
+  'authenticateUpgrade',
 ]
 
 export default defineNuxtModule<ModuleOptions>().with({

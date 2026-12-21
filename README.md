@@ -131,6 +131,8 @@ await $fetch("/api/orders", {
 
 Every `/api` and `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api` (e.g. `server/routes/`) are not protected.
 
+[WebSocket upgrades](#websockets) under `/api` never reach the token check, because Nitro handles them without middleware.
+
 ### Routes without authentication
 
 A `noAuthRoutes` entry with a `[param]` segment exempts only the route it names, not other routes whose path also fits the pattern. With `GET:/api/orders/[id]` in `noAuthRoutes`:
@@ -156,6 +158,7 @@ These are auto-imported in your server code:
 | `requireAbility(event, ability)` | Throw `403` unless the request's token has the ability. |
 | `tokenHasAbility(event, ability)` | The same check, returning a boolean. |
 | `setAuthCookie(event, tokens)` / `clearAuthCookie(event)` | Store or remove the access token in the session cookie. |
+| `authenticateUpgrade(request)` | Check the token of a WebSocket upgrade, see [WebSockets](#websockets). |
 | `pruneExpiredTokens()` | Delete expired tokens. Expired tokens of a user are also removed whenever they get a new one. |
 
 On authenticated requests, `event.context.auth` holds `{ user, abilities, tokenId, via, legacy }`. `user` is the row from `authTable`, without `password`, the legacy `tokenField` column and the columns in `hiddenUserColumns`. Add any other secret column (2FA secrets, reset tokens, ...) to `hiddenUserColumns` before returning `user` to the client.
@@ -211,6 +214,32 @@ return { user };
 ```
 
 Because browsers attach cookies to cross-site requests too, `csrfProtection` (on by default) rejects `POST`, `PUT`, `PATCH` and `DELETE` requests authenticated by the cookie unless the `Sec-Fetch-Site` / `Origin` headers show they come from your own site. Requests with the token in the header are not affected.
+
+### WebSockets
+
+With `nitro.experimental.websocket`, upgrade requests do not run middleware, so **WebSocket handlers are not protected, not even under `/api`**. Call `authenticateUpgrade` in the `upgrade` hook of each handler:
+
+```ts
+// server/api/chat.ts
+export default defineWebSocketHandler({
+  async upgrade(request) {
+    await authenticateUpgrade(request); // do not forget the await
+  },
+  open(peer) {
+    // the same as event.context.auth on HTTP requests
+    const { user } = peer.context.auth as { user: { name: string } };
+    peer.send(`Welcome ${user.name}`);
+  },
+});
+```
+
+It applies the rules of the middleware (header or cookie as set in `sessionGuard`, expiry, legacy tokens, rate limiting) and rejects the upgrade with `401`, `403` or `429`. The differences:
+
+- It requires a token wherever you call it, also outside `/api`, unless `noAuthRoutes` has a `GET` entry for the path. Then `peer.context.auth` is not set.
+- With `csrfProtection`, upgrades authenticated by the cookie must come from your own origin, although they are `GET` requests. Otherwise other sites could open a socket in the name of your user.
+- The client IP for rate limiting is only known on the Node.js server, or with `trustProxy`. Elsewhere failed upgrades are not limited.
+
+Browsers cannot set headers on a `WebSocket`, so browser clients need the [cookie session](#cookie-session). The token is checked only once, at the upgrade: a socket stays open after the token expires or is revoked, unless you close it.
 
 ### Rate limiting
 

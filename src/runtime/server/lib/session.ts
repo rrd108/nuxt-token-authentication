@@ -35,9 +35,12 @@ export function removeSessionCookie(event: H3Event) {
  * Browsers attach cookies to cross-site requests, so a state-changing request must
  * prove it comes from our own origin (Sec-Fetch-Site and/or Origin header).
  * Header tokens need no check: browsers never add those on their own.
+ *
+ * WebSocket upgrades are GET requests, but other sites can open them and then read and
+ * write on the socket, so they are checked too (`isUpgrade`).
  */
-export function assertSameOrigin(event: H3Event) {
-  if (SAFE_METHODS.has(event.method))
+export function assertSameOrigin(event: H3Event, isUpgrade = false) {
+  if (!isUpgrade && SAFE_METHODS.has(event.method))
     return
 
   const fetchSite = getHeader(event, 'sec-fetch-site')

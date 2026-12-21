@@ -1,0 +1,5 @@
+{
+  "name": "websocket",
+  "type": "module",
+  "private": true
+}

@@ -1,9 +1,12 @@
 import type { H3Event } from 'h3'
+import type { UpgradeRequest } from '../lib/upgrade'
 import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
+import { authenticate } from '../lib/authenticate'
 import { now, resetDbOnConnectionError, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
 import { clearLegacyToken, deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
+import { toRejection, toUpgradeEvent, upgradePath } from '../lib/upgrade'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -96,3 +99,23 @@ export const setAuthCookie = (event: H3Event, tokens: Pick<IssuedTokens, 'token'
 
 /** Remove the session cookie. */
 export const clearAuthCookie = (event: H3Event): void => removeSessionCookie(event)
+
+/**
+ * Check the token of a WebSocket upgrade, in the `upgrade` hook of a WebSocket handler: the
+ * middleware does not run for upgrades. Rejects the upgrade by throwing a `Response`. On
+ * success `context.auth` of the request, and later of the peer, is set.
+ *
+ * Always needs a token unless `noAuthRoutes` has a `GET` entry for the path, also outside `/api`.
+ */
+// A function declaration, so handlers can use it while modules are still loading
+export async function authenticateUpgrade(request: UpgradeRequest): Promise<void> {
+  const event = toUpgradeEvent(request)
+  try {
+    const auth = await authenticate(event, upgradePath(request), true)
+    if (auth)
+      request.context.auth = auth
+  }
+  catch (error) {
+    throw toRejection(event, error)
+  }
+}

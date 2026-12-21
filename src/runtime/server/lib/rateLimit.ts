@@ -1,5 +1,9 @@
 import type { H3Event } from 'h3'
 import { createError, getHeader, getRequestIP, setResponseHeader } from 'h3'
+// Apps also type-check this file (through the auto-imported helpers) as part of the Vue app,
+// where `#imports` has no `useStorage`. At runtime it is always Nitro's.
+// eslint-disable-next-line ts/ban-ts-comment
+// @ts-ignore
 import { useStorage } from '#imports'
 import { useAuthOptions } from './db'
 
