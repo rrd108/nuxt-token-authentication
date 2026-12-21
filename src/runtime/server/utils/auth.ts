@@ -3,7 +3,7 @@ import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
-import { deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
+import { clearLegacyToken, deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -44,21 +44,33 @@ export const refreshToken = (plainRefreshToken: string): Promise<IssuedTokens> =
 
 /**
  * Log out: revoke the token used for the current request together with its refresh token.
- * Also clears the session cookie.
- * Returns `false` for legacy tokens, which are not managed by the module.
+ * A legacy token is cleared from the users table. Also clears the session cookie.
+ * Returns `false` if the request is not authenticated.
  */
 export const revokeToken = async (event: H3Event): Promise<boolean> => {
   removeSessionCookie(event)
-  const tokenId = event.context.auth?.tokenId
-  if (!tokenId)
+  const auth = event.context.auth
+  if (!auth)
     return false
-  await withDb(db => deleteTokenPair(db, tokenId))
+  const { tokenId, user } = auth
+  if (tokenId) {
+    await withDb(db => deleteTokenPair(db, tokenId))
+    return true
+  }
+  // Missing if `id` is in `hiddenUserColumns`. Fail: the token would stay valid.
+  if (user.id === undefined)
+    throw createError({ statusCode: 500, statusMessage: 'revokeToken: the user has no id' })
+  await withDb(db => clearLegacyToken(db, String(user.id)))
   return true
 }
 
-/** Revoke every token of a user, e.g. after a password change. */
+/** Revoke every token of a user, also the legacy one, e.g. after a password change. */
 export const revokeAllTokens = async (userId: string | number): Promise<void> => {
-  await withDb(db => deleteUserTokens(db, String(userId)))
+  await withDb(async (db) => {
+    // First: legacy tokens also work without the token table, where the delete fails
+    await clearLegacyToken(db, String(userId))
+    await deleteUserTokens(db, String(userId))
+  })
 }
 
 /** Delete all expired tokens. Run it from a scheduled task if you have many users. */

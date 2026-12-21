@@ -186,6 +186,67 @@ describe('tokens', async () => {
     })
   })
 
+  describe('revoking legacy tokens', () => {
+    const status = async (token: string) => (await request('GET', '/api/me', withToken(token))).status
+
+    it('revokes the legacy token used for the request on logout', async () => {
+      await db.sql`INSERT INTO users (id, name, token) VALUES (20, 'Advaita', 'legacy-token-20'), (21, 'Gadadhara', 'legacy-token-21')`
+
+      const res = await request('POST', '/api/logout', withToken('legacy-token-20'))
+      expect(res.body).toEqual({ revoked: true })
+      expect(await status('legacy-token-20')).toBe(401)
+      // Other users are not affected
+      expect(await status('legacy-token-21')).toBe(200)
+    })
+
+    it('revokes the legacy token of the user with revokeAllTokens', async () => {
+      await db.sql`INSERT INTO users (id, name, token) VALUES (22, 'Srivasa', 'legacy-token-22'), (23, 'Haridasa', 'legacy-token-23')`
+      const { body: tokens } = await login({ userId: 22 })
+
+      const res = await request('POST', '/api/revoke-all', {
+        body: { userId: 22 },
+      })
+      expect(res.status).toBe(200)
+      expect(await status('legacy-token-22')).toBe(401)
+      expect(await status(tokens.token)).toBe(401)
+      expect(await status('legacy-token-23')).toBe(200)
+    })
+
+    it('revokes the other tokens when the legacy column does not exist', async () => {
+      await db.sql`INSERT INTO users (id, name, token) VALUES (26, 'Vasudeva', 'legacy-token-26')`
+      const { body: tokens } = await login({ userId: 26 })
+      await db.sql`ALTER TABLE users RENAME COLUMN token TO other`
+      try {
+        const res = await request('POST', '/api/revoke-all', {
+          body: { userId: 26 },
+        })
+        expect(res.status).toBe(200)
+        expect(await status(tokens.token)).toBe(401)
+      }
+      finally {
+        await db.sql`ALTER TABLE users RENAME COLUMN other TO token`
+      }
+    })
+
+    it('works when the legacy column is NOT NULL and UNIQUE', async () => {
+      await db.sql`ALTER TABLE users RENAME TO users_original`
+      try {
+        await db.sql`CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, token TEXT NOT NULL UNIQUE)`
+        await db.sql`INSERT INTO users (id, name, token) VALUES (24, 'Murari', 'legacy-token-24'), (25, 'Mukunda', 'legacy-token-25')`
+
+        for (const id of [24, 25]) {
+          const res = await request('POST', '/api/logout', withToken(`legacy-token-${id}`))
+          expect(res.body).toEqual({ revoked: true })
+          expect(await status(`legacy-token-${id}`)).toBe(401)
+        }
+      }
+      finally {
+        await db.sql`DROP TABLE IF EXISTS users`
+        await db.sql`ALTER TABLE users_original RENAME TO users`
+      }
+    })
+  })
+
   describe('tokens issued before the upgrade to token pairs', () => {
     it('keep working, and logout revokes only the token used', async () => {
       expect((await request('GET', '/api/me', withToken('old-login-a-access'))).status).toBe(200)

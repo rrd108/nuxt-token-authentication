@@ -194,4 +194,42 @@ export const deleteUserTokens = (db: TokenDb, userId: string): Promise<void> =>
     await tx.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE user_id = ${userId}`
   })
 
+/** The user's plain-text token (1.x style), `undefined` if there is none or no column for it */
+async function findLegacyToken(db: Queryable, userId: string): Promise<string | undefined> {
+  const { authTable, tokenField } = useAuthOptions()
+  try {
+    const { rows } = await db.sql`SELECT {${tokenField}} AS legacy_token FROM {${authTable}} WHERE id = ${userId} LIMIT 1`
+    return toStringOrNull(rows?.[0]?.legacy_token) ?? undefined
+  }
+  catch (error) {
+    // Only a missing column is fine. Databases ignore the case of column names.
+    const user = await findUser(db, userId)
+    if (user && Object.keys(user).some(column => column.toLowerCase() === tokenField.toLowerCase()))
+      throw error
+    return undefined
+  }
+}
+
+/**
+ * Clear the user's plain-text token (1.x style) in the users table.
+ * Throws if that fails, as the token would stay valid. Not for use in a transaction:
+ * Postgres aborts it at the first failed query, and failures are expected here.
+ */
+export async function clearLegacyToken(db: TokenDb, userId: string): Promise<void> {
+  const { authTable, legacyTokens, tokenField } = useAuthOptions()
+  if (!legacyTokens)
+    return
+  const token = await findLegacyToken(db, userId)
+  if (!token)
+    return
+  try {
+    await db.sql`UPDATE {${authTable}} SET {${tokenField}} = NULL WHERE id = ${userId}`
+  }
+  catch {
+    // NOT NULL column. It may be UNIQUE too, so not `''` but a random value nobody knows,
+    // no longer than the old one to fit the column.
+    await db.sql`UPDATE {${authTable}} SET {${tokenField}} = ${generateToken().slice(0, token.length)} WHERE id = ${userId}`
+  }
+}
+
 export const tokenCan = (abilities: string[], ability: string) => abilities.includes('*') || abilities.includes(ability)
