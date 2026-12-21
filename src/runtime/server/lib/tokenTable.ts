@@ -19,7 +19,7 @@ async function ensurePairId(db: Database, table: string, dialect: Dialect) {
     // Another server process may have added it in the meantime
     if (await hasPairId(db, table))
       return
-    throw new Error(`Creating tokens needs a new column, add it with: ALTER TABLE ${table} ADD COLUMN pair_id ${type} (${error})`)
+    throw new Error(`Creating tokens needs a new column, add it with: ALTER TABLE ${table} ADD COLUMN pair_id ${type} (${error})`, { cause: error })
   }
 }
 

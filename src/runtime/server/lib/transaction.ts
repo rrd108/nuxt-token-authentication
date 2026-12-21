@@ -1,4 +1,5 @@
 import type { Database } from 'db0'
+import { BrokenConnectionError } from './connectionError'
 
 /** Runs queries: the shared connection, or an open transaction on it */
 export type Queryable = Pick<Database, 'sql'>
@@ -13,22 +14,30 @@ export interface TokenDb extends Queryable {
   dispose: () => Promise<void>
 }
 
-async function begin(db: Database, table: string, userId: string) {
+async function begin(db: Database) {
   switch (db.dialect) {
     case 'mysql':
       await db.sql`BEGIN`
-      // Also locks the gaps between the rows, so it covers tokens that are about to be inserted
-      await db.sql`SELECT id FROM {${table}} WHERE user_id = ${userId} FOR UPDATE`
       return
     case 'postgresql':
-      // Row locks do not cover rows inserted while waiting for them. Read committed: the
-      // queries after the lock have to see what its previous holder committed.
+      // Read committed: the queries after the lock have to see what its previous holder committed
       await db.sql`BEGIN ISOLATION LEVEL READ COMMITTED`
-      await db.sql`SELECT pg_advisory_xact_lock(hashtext(${`${table}:${userId}`}))`
       return
     default:
       // Takes the write lock of the whole database now, not at the first write
       await db.sql`BEGIN IMMEDIATE`
+  }
+}
+
+async function lockUserTokens(db: Database, table: string, userId: string) {
+  switch (db.dialect) {
+    case 'mysql':
+      // Also locks the gaps between the rows, so it covers tokens that are about to be inserted
+      await db.sql`SELECT id FROM {${table}} WHERE user_id = ${userId} FOR UPDATE`
+      return
+    case 'postgresql':
+      // Row locks do not cover rows inserted while waiting for them
+      await db.sql`SELECT pg_advisory_xact_lock(hashtext(${`${table}:${userId}`}))`
   }
 }
 
@@ -41,16 +50,18 @@ export function withTransactions(db: Database, table: string): TokenDb {
   let idle: Promise<unknown> = Promise.resolve()
 
   const run = async <T>(userId: string, fn: (tx: Queryable) => Promise<T>): Promise<T> => {
+    // Outside the `try`: if this fails (e.g. sqlite is locked) there is nothing to roll back
+    await begin(db)
     try {
-      await begin(db, table, userId)
+      await lockUserTokens(db, table, userId)
       const result = await fn(db)
       await db.sql`COMMIT`
       return result
     }
     catch (error) {
       await db.sql`ROLLBACK`.catch((rollbackError) => {
-        // The state of the connection is unknown: not an HTTP error, so the caller reconnects
-        throw new Error(`Token transaction failed (${error}) and could not be rolled back (${rollbackError})`)
+        // The state of the connection is unknown: the caller has to reconnect
+        throw new BrokenConnectionError(`Token transaction failed (${error}) and could not be rolled back (${rollbackError})`)
       })
       throw error
     }

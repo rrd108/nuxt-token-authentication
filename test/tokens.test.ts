@@ -382,6 +382,88 @@ describe('tokens', async () => {
     })
   })
 
+  describe('shared database instance', () => {
+    const instance = async (failWith?: { message: string, code?: string }) => {
+      const { status, body } = await request('POST', '/api/db-instance', {
+        body: { failWith },
+      })
+      expect(status).toBe(200)
+      return body.id as number
+    }
+
+    it('is kept when the refresh token is not a string', async () => {
+      const before = await instance()
+      for (const refreshToken of [
+        42,
+        {},
+        [
+          'x'.repeat(43),
+        ],
+        null,
+      ]) {
+        const res = await request('POST', '/api/refresh', {
+          body: { refreshToken },
+        })
+        expect(res.status, JSON.stringify(refreshToken)).toBe(401)
+        expect(await instance(), JSON.stringify(refreshToken)).toBe(before)
+      }
+    })
+
+    it('is kept when a query fails for another reason than the connection', async () => {
+      const before = await instance()
+      await db.sql`ALTER TABLE personal_access_tokens RENAME TO tokens_original`
+      await db.sql`ALTER TABLE users RENAME COLUMN token TO other`
+      try {
+        // Middleware: the lookups of new and legacy tokens both fail
+        expect((await request('GET', '/api/me', withToken('some-unknown-token'))).status).toBe(401)
+        expect(await instance()).toBe(before)
+        // Auth helpers
+        expect((await refresh('some-unknown-token')).status).toBe(500)
+        expect(await instance()).toBe(before)
+      }
+      finally {
+        // A reset would have created a new, empty token table
+        await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
+        await db.sql`ALTER TABLE tokens_original RENAME TO personal_access_tokens`
+        await db.sql`ALTER TABLE users RENAME COLUMN other TO token`
+      }
+    })
+
+    it('is kept when a transaction cannot start because the database is locked', async () => {
+      const { body: tokens } = await login()
+      const before = await instance()
+      await db.sql`BEGIN IMMEDIATE`
+      try {
+        expect((await refresh(tokens.refreshToken)).status).toBe(500)
+      }
+      finally {
+        await db.sql`ROLLBACK`
+      }
+      expect(await instance()).toBe(before)
+      expect((await refresh(tokens.refreshToken)).status).toBe(200)
+    }, 15_000)
+
+    it.each([
+      [
+        'the middleware',
+        (token: string) => request('GET', '/api/me', withToken(token)),
+        401,
+      ],
+      [
+        'an auth helper',
+        (token: string) => refresh(token),
+        500,
+      ],
+    ])('is replaced when the connection is lost in %s', async (_, send, status) => {
+      const { body: tokens } = await login()
+      const before = await instance({ message: 'Connection lost: The server closed the connection.', code: 'PROTOCOL_CONNECTION_LOST' })
+      expect((await send(tokens.token)).status).toBe(status)
+
+      expect(await instance()).not.toBe(before)
+      expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(200)
+    })
+  })
+
   describe('abilities', () => {
     it('defaults to the configured tokenAbilities, without adding \'*\'', async () => {
       const { body: tokens } = await login()

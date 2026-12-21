@@ -4,7 +4,12 @@ import NuxtTokenAuthentication from '../../../src/module'
 export default defineNuxtConfig({
   modules: [NuxtTokenAuthentication],
   nuxtTokenAuthentication: {
-    noAuthRoutes: ['POST:/api/login', 'POST:/api/refresh', 'POST:/api/revoke-all'],
+    noAuthRoutes: [
+      'POST:/api/login',
+      'POST:/api/refresh',
+      'POST:/api/revoke-all',
+      'POST:/api/db-instance',
+    ],
     tokenAbilities: ['read', 'write'],
     sessionGuard: 'both',
     hiddenUserColumns: ['email'],

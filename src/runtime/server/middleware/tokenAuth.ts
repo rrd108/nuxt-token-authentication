@@ -2,7 +2,8 @@ import type { H3Event } from 'h3'
 import type { Queryable } from '../lib/transaction'
 import type { AuthContext } from '../types'
 import { createError, defineEventHandler, getCookie, getHeader } from 'h3'
-import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
+import { isConnectionError } from '../lib/connectionError'
+import { now, resetDbOnConnectionError, useAuthOptions, useDb } from '../lib/db'
 import { assertNotRateLimited, recordFailedAttempt } from '../lib/rateLimit'
 import { assertSameOrigin, sessionCookieName } from '../lib/session'
 import { findToken, findUser, isExpired, isPlausibleToken, issuedFor } from '../lib/tokens'
@@ -81,7 +82,7 @@ async function lookup(db: Queryable, token: string): Promise<Lookup> {
   }
   catch (error) {
     // Token table missing or unreadable: legacy tokens can still authenticate
-    if (!options.legacyTokens)
+    if (!options.legacyTokens || isConnectionError(error))
       throw error
     tokenTableError = error
   }
@@ -115,8 +116,8 @@ async function lookup(db: Queryable, token: string): Promise<Lookup> {
       ({ rows } = await db.sql`SELECT * FROM {${options.authTable}} WHERE {${options.tokenField}} = ${token} AND {${options.tokenField}} <> '' LIMIT 1`)
     }
     catch (error) {
-      // Both lookups failed: probably the connection, let the caller reconnect
-      if (tokenTableError)
+      // Lost connection, or both lookups failed: the token cannot be checked
+      if (tokenTableError || isConnectionError(error))
         throw error
       // Only this one failed: most likely there is no `tokenField` column. Treat the
       // token as unknown so it is still rate limited, instead of failing the request.
@@ -167,7 +168,7 @@ export default defineEventHandler(async (event) => {
     .then(db => lookup(db, token))
     .catch((error) => {
       console.error({ error })
-      resetDb(current)
+      resetDbOnConnectionError(current, error)
       throw createError({ statusCode: 401, statusMessage: 'Authentication error' })
     })
 

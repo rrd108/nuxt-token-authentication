@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
-import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
+import { now, resetDbOnConnectionError, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
 import { clearLegacyToken, deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
 
@@ -11,8 +11,7 @@ const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<
     return await fn(await current)
   }
   catch (error) {
-    if (!(error as { statusCode?: number }).statusCode)
-      resetDb(current)
+    resetDbOnConnectionError(current, error)
     throw error
   }
 }
@@ -28,19 +27,20 @@ export const createToken = (userId: string | number, options?: CreateTokenOption
  * Exchange a refresh token for a new token pair. The used refresh token is revoked (rotation).
  * Throws 401 if it is unknown or expired.
  */
-export const refreshToken = (plainRefreshToken: string): Promise<IssuedTokens> =>
-  withDb(async (db) => {
-    // Often straight from the request body: may be blank or not a string at all
-    const row = isPlausibleToken(plainRefreshToken)
-      ? await findToken(db, plainRefreshToken, 'refresh')
-      : undefined
-    const issued = row && !isExpired(row)
-      ? await rotateRefreshToken(db, row)
-      : undefined
-    if (!issued)
-      throw createError({ statusCode: 401, statusMessage: 'Invalid refresh token' })
-    return issued
-  })
+export const refreshToken = async (plainRefreshToken: string): Promise<IssuedTokens> => {
+  // Often straight from the request body: may be blank or not a string at all
+  const issued = isPlausibleToken(plainRefreshToken)
+    ? await withDb(async (db) => {
+        const row = await findToken(db, plainRefreshToken, 'refresh')
+        return row && !isExpired(row)
+          ? rotateRefreshToken(db, row)
+          : undefined
+      })
+    : undefined
+  if (!issued)
+    throw createError({ statusCode: 401, statusMessage: 'Invalid refresh token' })
+  return issued
+}
 
 /**
  * Log out: revoke the token used for the current request together with its refresh token.
