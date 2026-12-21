@@ -54,7 +54,7 @@ All options, with their defaults:
 | `authTable` | `'users'` | Your users table. Tokens point to its `id` column. |
 | `tokenHeader` | `'Token'` | Header carrying the token, e.g. `'Authorization'`. |
 | `prefix` | `''` | Text before the token in the header, e.g. `'Bearer'`. |
-| `noAuthRoutes` | `[]` | `'METHOD:/path'`; `[param]` matches one path segment, everything else is matched literally. |
+| `noAuthRoutes` | `[]` | `'METHOD:/path'`; `[param]` matches one path segment, everything else is matched literally. A `[param]` entry exempts only the route it names, see [below](#routes-without-authentication). |
 | `tokenTable` | `'personal_access_tokens'` | Table of hashed tokens. Created automatically. |
 | `tokenExpiration` | `3600` (1 hour) | Access token lifetime in seconds, `0` for no expiry. |
 | `refreshTokenExpiration` | `2592000` (30 days) | Refresh token lifetime in seconds, `0` to not issue refresh tokens. |
@@ -130,6 +130,18 @@ await $fetch("/api/orders", {
 ```
 
 Every `/api` and `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api` (e.g. `server/routes/`) are not protected.
+
+### Routes without authentication
+
+A `noAuthRoutes` entry with a `[param]` segment exempts only the route it names, not other routes whose path also fits the pattern. With `GET:/api/orders/[id]` in `noAuthRoutes`:
+
+| Request | Served by | Token |
+| --- | --- | --- |
+| `GET /api/orders/123` | `server/api/orders/[id].get.ts` | not required |
+| `GET /api/orders/export` | `server/api/orders/export.get.ts` | **required**, unless you also list `GET:/api/orders/export` |
+| `GET /api/orders/123`, without an `orders/[id]` route | a catch-all, e.g. `server/api/[...path].ts` | **required** |
+
+The param name does not have to be the same as in the file name. A catch-all entry (`GET:/api/files/[...slug]`) exempts its route for a single segment only: `/api/files/a`, but not `/api/files/a/b`.
 
 ## Server helpers
 

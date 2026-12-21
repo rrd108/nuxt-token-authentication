@@ -4,26 +4,10 @@ import type { AuthContext } from '../types'
 import { createError, defineEventHandler, getCookie, getHeader } from 'h3'
 import { isConnectionError } from '../lib/connectionError'
 import { now, resetDbOnConnectionError, useAuthOptions, useDb } from '../lib/db'
+import { isNoAuthRoute } from '../lib/noAuthRoutes'
 import { assertNotRateLimited, recordFailedAttempt } from '../lib/rateLimit'
 import { assertSameOrigin, sessionCookieName } from '../lib/session'
 import { findToken, findUser, isExpired, isPlausibleToken, issuedFor } from '../lib/tokens'
-
-const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-// `/api/orders/[id]` -> /^\/api\/orders\/[^/]+$/
-// Everything except `[param]` segments is matched literally, so characters like
-// `.` or `+` in a route cannot widen the match to other routes.
-const routePatternToRegex = (routePattern: string) => new RegExp(
-  `^${routePattern.split(/\[[^\]]+\]/).map(escapeRegex).join('[^/]+')}$`,
-)
-
-const isNoAuthRoute = (noAuthRoutes: string[], method: string, path: string) =>
-  noAuthRoutes.some((noAuthRoute) => {
-    const separator = noAuthRoute.indexOf(':')
-    if (separator === -1 || noAuthRoute.slice(0, separator) !== method)
-      return false
-    return routePatternToRegex(noAuthRoute.slice(separator + 1)).test(path)
-  })
 
 /** The token from the header or, in session mode, from the cookie */
 const readCredentials = (event: H3Event): { token: string, via: AuthContext['via'] } | undefined => {
@@ -143,7 +127,7 @@ export default defineEventHandler(async (event) => {
     return
 
   const options = useAuthOptions()
-  if (isNoAuthRoute(options.noAuthRoutes, event.method, path))
+  if (await isNoAuthRoute(options.noAuthRoutes, event.method, path))
     return
 
   const credentials = readCredentials(event)
