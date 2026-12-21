@@ -1,5 +1,40 @@
 # Changelog
 
+## v2.1.0
+
+[compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.0.1...v2.1.0)
+
+### 🚀 Enhancements
+
+- Support db0 0.4 ([21313b6](https://github.com/rrd108/nuxt-token-authentication/commit/21313b6))
+- Authenticate WebSocket upgrades with authenticateUpgrade ([b0f68f6](https://github.com/rrd108/nuxt-token-authentication/commit/b0f68f6))
+- Warn about routeRules proxies under /api ([4297ae2](https://github.com/rrd108/nuxt-token-authentication/commit/4297ae2))
+
+### 🩹 Fixes
+
+- Revoke the refresh token of the same login on logout ([8ec1e1b](https://github.com/rrd108/nuxt-token-authentication/commit/8ec1e1b))
+- Make refresh token rotation atomic ([0ebffb9](https://github.com/rrd108/nuxt-token-authentication/commit/0ebffb9))
+- Resolve type errors and type-check the server code and fixtures ([62d7cb4](https://github.com/rrd108/nuxt-token-authentication/commit/62d7cb4))
+- Revoke legacy tokens on logout and revokeAllTokens ([f6151c6](https://github.com/rrd108/nuxt-token-authentication/commit/f6151c6))
+- Reset the shared database connection only on connection errors ([89e4560](https://github.com/rrd108/nuxt-token-authentication/commit/89e4560))
+- Exempt only the named route for [param] entries in noAuthRoutes ([db425dc](https://github.com/rrd108/nuxt-token-authentication/commit/db425dc))
+- Also warn about /api proxies written with extra slashes ([422aea4](https://github.com/rrd108/nuxt-token-authentication/commit/422aea4))
+- Keep a tokenAbilities list from runtimeConfig as it is ([fdbad23](https://github.com/rrd108/nuxt-token-authentication/commit/fdbad23))
+- Count IPv6 clients by /64 and limit requests without a client IP ([e7be8d1](https://github.com/rrd108/nuxt-token-authentication/commit/e7be8d1))
+- Ship the types of the server helpers ([5a3a79e](https://github.com/rrd108/nuxt-token-authentication/commit/5a3a79e))
+
+### 💅 Refactors
+
+- Work out the path of a WebSocket upgrade once ([9647088](https://github.com/rrd108/nuxt-token-authentication/commit/9647088))
+
+### 📖 Documentation
+
+- Update for the upcoming 2.1.0 release ([03fe168](https://github.com/rrd108/nuxt-token-authentication/commit/03fe168))
+
+### ❤️ Contributors
+
+- Rrd108 ([@rrd108](https://github.com/rrd108))
+
 ## v2.0.1
 
 [compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.0.0...v2.0.1)
