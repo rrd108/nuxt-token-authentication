@@ -136,7 +136,7 @@ async function lookup(db: Queryable, token: string): Promise<Lookup> {
 }
 
 export default defineEventHandler(async (event) => {
-  const path = event.path.split('?')[0]
+  const path = event.path.split('?')[0] ?? ''
   // `/api` itself too: it is served by `server/api/index`
   if (path !== '/api' && !path.startsWith('/api/'))
     return

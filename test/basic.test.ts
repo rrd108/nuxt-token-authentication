@@ -82,7 +82,7 @@ describe('middleware', async () => {
 
   it('protects the bare /api path, with or without a trailing slash', async () => {
     for (const path of ['/api', '/api/', '/api?q=test']) {
-      const error = await $fetch(path).catch(err => err)
+      const error = await $fetch<any>(path).catch(err => err)
       expect(error.statusCode, path).toBe(401)
       expect(error.statusMessage, path).toBe('Missing Authentication header')
     }
@@ -104,7 +104,7 @@ describe('middleware', async () => {
 
     // `.` and `+` must not act as regex wildcards and open up other routes
     for (const path of ['/api/v1Xstatus', '/api/aab']) {
-      const error = await $fetch(path).catch(err => err)
+      const error = await $fetch<any>(path).catch(err => err)
       expect(error.statusCode, path).toBe(401)
     }
   })

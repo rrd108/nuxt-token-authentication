@@ -73,7 +73,7 @@ async function showStatus() {
 }
 
 async function rollbackMigrations() {
-  const steps = Number.parseInt(args[1]) || 1
+  const steps = Number.parseInt(args[1] ?? '') || 1
 
   try {
     const db = createDatabase(sqlite(options.connector!.options))

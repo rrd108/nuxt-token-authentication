@@ -39,7 +39,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit"
+    "test:types": "nuxi prepare playground && vue-tsc --noEmit -p tsconfig.types.json && vue-tsc --noEmit -p playground"
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.1",

@@ -68,7 +68,7 @@ export interface ModuleOptions {
   csrfProtection?: boolean
 }
 
-export const defaultOptions: ModuleOptions = {
+export const defaultOptions = {
   authTable: 'users',
   connector: {
     name: 'sqlite',
@@ -101,7 +101,7 @@ export const defaultOptions: ModuleOptions = {
     secure: true,
   },
   csrfProtection: true,
-}
+} satisfies ModuleOptions
 
 const serverHelpers = [
   'createToken',
@@ -115,7 +115,7 @@ const serverHelpers = [
   'clearAuthCookie',
 ]
 
-export default defineNuxtModule<ModuleOptions>({
+export default defineNuxtModule<ModuleOptions>().with({
   meta: {
     name: 'nuxt-token-authentication',
     configKey: 'nuxtTokenAuthentication',
@@ -153,11 +153,13 @@ export default defineNuxtModule<ModuleOptions>({
       ].join('\n'),
     }, { nitro: true, nuxt: true })
 
-    // Server-only: contains the database connector options (credentials)
+    // Server-only: contains the database connector options (credentials).
+    // Cast: Nuxt generates this type from the values of the last prepared app, so it has
+    // e.g. the sqlite `path` as a required connector option, which mysql does not use.
     nuxt.options.runtimeConfig.nuxtTokenAuthentication = defu(
       nuxt.options.runtimeConfig.nuxtTokenAuthentication as Partial<ModuleOptions> | undefined,
       options,
-    )
+    ) as typeof nuxt.options.runtimeConfig.nuxtTokenAuthentication
 
     // Only what the client needs to send the token. Never put connector options here:
     // public runtime config is serialized into every rendered page.

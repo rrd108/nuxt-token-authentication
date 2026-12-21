@@ -1,0 +1,18 @@
+{
+  "extends": "./playground/.nuxt/tsconfig.server.json",
+  "include": [
+    "./playground/.nuxt/nuxt.node.d.ts",
+    "./playground/.nuxt/types/nitro-nuxt.d.ts",
+    "./playground/.nuxt/types/nitro.d.ts",
+    "./playground/server/**/*",
+    "./src/**/*",
+    "./test/**/*"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "./test/fixtures/*/.nuxt",
+    "./test/fixtures/*/.output",
+    "./dist",
+    "./src/runtime/plugin.ts"
+  ]
+}

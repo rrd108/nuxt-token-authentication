@@ -310,8 +310,8 @@ describe('tokens', async () => {
       const { body: tokens } = await login()
       const results = await race(tokens, operations)
 
-      const refreshed = results[operations.indexOf('refresh')]
-      const revoked = results[1 - operations.indexOf('refresh')]
+      const refreshed = results[operations.indexOf('refresh')]!
+      const revoked = results[1 - operations.indexOf('refresh')]!
       expect(revoked.status).toBe(200)
       expect([200, 401]).toContain(refreshed.status)
       for (const pair of [tokens, refreshed.body].filter(Boolean)) {
@@ -347,7 +347,7 @@ describe('tokens', async () => {
     const cookieLogin = async () => {
       const res = await login({ cookie: true })
       const setCookie = String(res.headers['set-cookie'])
-      return { setCookie, cookie: setCookie.split(';')[0] }
+      return { setCookie, cookie: setCookie.split(';')[0]! }
     }
 
     it('sets an httpOnly, SameSite=Lax, Secure cookie', async () => {

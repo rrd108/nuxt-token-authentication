@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
     logout: () => revokeToken(event),
     revokeAll: () => revokeAllTokens(1),
   }
-  const results = await Promise.allSettled(operations.map(operation => run[operation]()))
+  const results = await Promise.allSettled(operations.map(operation => run[operation]!()))
   return results.map(result => result.status === 'fulfilled'
     ? { status: 200, body: result.value }
     : { status: result.reason.statusCode ?? 500 })
