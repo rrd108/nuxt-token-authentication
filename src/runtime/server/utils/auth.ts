@@ -3,7 +3,7 @@ import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
-import { findToken, findUser, isExpired, isPlausibleToken, issuedFor, issueTokens, tokenCan } from '../lib/tokens'
+import { deleteTokenPair, findToken, findUser, isExpired, isPlausibleToken, issuedFor, issueTokens, tokenCan } from '../lib/tokens'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -42,11 +42,12 @@ export const refreshToken = (plainRefreshToken: string): Promise<IssuedTokens> =
       throw createError({ statusCode: 401, statusMessage: 'Invalid refresh token' })
 
     await db.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE id = ${row.id}`
-    return issueTokens(db, row.userId, { name: row.name, abilities: row.abilities })
+    return issueTokens(db, row.userId, { name: row.name, abilities: row.abilities }, row.pairId ?? undefined)
   })
 
 /**
- * Revoke the token used for the current request (logout). Also clears the session cookie.
+ * Log out: revoke the token used for the current request together with its refresh token.
+ * Also clears the session cookie.
  * Returns `false` for legacy tokens, which are not managed by the module.
  */
 export const revokeToken = async (event: H3Event): Promise<boolean> => {
@@ -54,7 +55,7 @@ export const revokeToken = async (event: H3Event): Promise<boolean> => {
   const tokenId = event.context.auth?.tokenId
   if (!tokenId)
     return false
-  await withDb(db => db.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE id = ${tokenId}`)
+  await withDb(db => deleteTokenPair(db, tokenId))
   return true
 }
 

@@ -139,7 +139,7 @@ These are auto-imported in your server code:
 | --- | --- |
 | `createToken(userId, { name?, abilities?, expiresIn?, refresh? })` | Issue an access token and, unless `refresh: false`, a refresh token. The plain tokens are only returned now; the database stores their hashes. |
 | `refreshToken(refreshToken)` | Exchange a refresh token for a new pair. The used refresh token is revoked. Throws `401` if it is invalid or expired. |
-| `revokeToken(event)` | Log out: revoke the token used for this request and clear the session cookie. |
+| `revokeToken(event)` | Log out: revoke the token used for this request and the refresh token of the same login, and clear the session cookie. |
 | `revokeAllTokens(userId)` | Revoke every token of a user, e.g. after a password change, or **when you delete the user**. |
 | `requireAbility(event, ability)` | Throw `403` unless the request's token has the ability. |
 | `tokenHasAbility(event, ability)` | The same check, returning a boolean. |
@@ -163,6 +163,16 @@ export default defineEventHandler(async (event) => {
   return refreshToken(token);
 });
 ```
+
+The tokens of one login stay linked through every refresh, so `revokeToken(event)` revokes all of them: after logging out, the refresh token no longer works either. Other logins of the user (e.g. on another device) are not affected.
+
+> **Upgrading from 2.0.0 or 2.0.1:** the link is stored in a new `pair_id` column. The module adds it to the token table on first use. If its database user may not alter tables, add the column **before** upgrading, otherwise logins and refreshes fail:
+>
+> ```sql
+> ALTER TABLE personal_access_tokens ADD COLUMN pair_id VARCHAR(36); -- SQLite: TEXT
+> ```
+>
+> Existing tokens keep working, but they are not linked: after logging out with one, its refresh token still works until it is used or expires (30 days by default). Tokens issued from now on, by a login or a refresh, are linked. To close this gap at once, delete the old refresh tokens (users log in again when their access token expires): `DELETE FROM personal_access_tokens WHERE type = 'refresh' AND pair_id IS NULL`.
 
 ### Abilities
 

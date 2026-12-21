@@ -2,13 +2,28 @@ import type { Database } from 'db0'
 
 export type Dialect = 'sqlite' | 'mysql' | 'postgresql'
 
-/**
- * Creates the token table if it does not exist yet. Safe to run on every start.
- *
- * Tokens are stored as SHA-256 hashes, never in plain text.
- * Timestamps are unix epoch seconds, so comparisons work the same on every database.
- */
-export async function ensureTokenTable(db: Database, table: string, dialect: Dialect = 'sqlite') {
+const hasPairId = (db: Database, table: string) =>
+  db.sql`SELECT pair_id FROM {${table}} LIMIT 1`.then(() => true, () => false)
+
+/** Tables created by 2.0.0 and 2.0.1 have no `pair_id` column. Their rows keep `NULL` in it. */
+async function ensurePairId(db: Database, table: string, dialect: Dialect) {
+  if (await hasPairId(db, table))
+    return
+  const type = dialect === 'sqlite'
+    ? 'TEXT'
+    : 'VARCHAR(36)'
+  try {
+    await db.sql`ALTER TABLE {${table}} ADD COLUMN pair_id {${type}}`
+  }
+  catch (error) {
+    // Another server process may have added it in the meantime
+    if (await hasPairId(db, table))
+      return
+    throw new Error(`Creating tokens needs a new column, add it with: ALTER TABLE ${table} ADD COLUMN pair_id ${type} (${error})`)
+  }
+}
+
+async function createTokenTable(db: Database, table: string, dialect: Dialect) {
   const index = `${table}_user_id`
 
   if (dialect === 'mysql') {
@@ -16,6 +31,7 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
       id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL,
       user_created_at VARCHAR(64) NULL,
+      pair_id VARCHAR(36) NULL,
       name VARCHAR(255) NOT NULL,
       token CHAR(64) NOT NULL UNIQUE,
       type VARCHAR(16) NOT NULL DEFAULT 'access',
@@ -33,6 +49,7 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
       id BIGSERIAL PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL,
       user_created_at VARCHAR(64),
+      pair_id VARCHAR(36),
       name VARCHAR(255) NOT NULL,
       token CHAR(64) NOT NULL UNIQUE,
       type VARCHAR(16) NOT NULL DEFAULT 'access',
@@ -49,6 +66,7 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL,
     user_created_at TEXT,
+    pair_id TEXT,
     name TEXT NOT NULL,
     token TEXT NOT NULL UNIQUE,
     type TEXT NOT NULL DEFAULT 'access',
@@ -58,4 +76,16 @@ export async function ensureTokenTable(db: Database, table: string, dialect: Dia
     created_at INTEGER NOT NULL
   )`
   await db.sql`CREATE INDEX IF NOT EXISTS {${index}} ON {${table}} (user_id)`
+}
+
+/**
+ * Creates the token table if it does not exist yet, and adds columns missing from
+ * a table created by an earlier version. Safe to run on every start.
+ *
+ * Tokens are stored as SHA-256 hashes, never in plain text.
+ * Timestamps are unix epoch seconds, so comparisons work the same on every database.
+ */
+export async function ensureTokenTable(db: Database, table: string, dialect: Dialect = 'sqlite') {
+  await createTokenTable(db, table, dialect)
+  await ensurePairId(db, table, dialect)
 }

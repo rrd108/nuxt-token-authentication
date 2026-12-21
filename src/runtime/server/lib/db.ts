@@ -33,8 +33,8 @@ export const useDb = (): Promise<Database> => {
           await ensureTokenTable(db, options.tokenTable, options.connector.name)
         }
         catch (error) {
-          // e.g. no CREATE permission: legacy tokens keep working, new tokens need the table
-          console.warn(`[nuxt-token-authentication] could not create the "${options.tokenTable}" table`, error)
+          // e.g. no CREATE or ALTER permission: legacy tokens keep working, new tokens need the table
+          console.warn(`[nuxt-token-authentication] could not create or update the "${options.tokenTable}" table`, error)
         }
         return db
       })

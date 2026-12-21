@@ -121,12 +121,25 @@ const createPasswordResetTokensTable: Migration = {
   },
 }
 
+// Migration 5: Link the tokens of one login (the module also does this at runtime)
+const addPairIdToTokenTable: Migration = {
+  version: 5,
+  name: 'add_pair_id_to_token_table',
+  up: async (db: Database, options: ModuleOptions) => {
+    await ensureTokenTable(db, options.tokenTable ?? 'personal_access_tokens', options.connector?.name ?? 'sqlite')
+  },
+  down: async (db: Database, options: ModuleOptions) => {
+    await db.sql`ALTER TABLE {${options.tokenTable ?? 'personal_access_tokens'}} DROP COLUMN pair_id`
+  },
+}
+
 // All migrations in order
 export const migrations: Migration[] = [
   createMigrationsTable,
   createPersonalAccessTokensTable,
   updateUsersTable,
   createPasswordResetTokensTable,
+  addPairIdToTokenTable,
 ]
 
 export class MigrationManager {

@@ -8,6 +8,7 @@ import { request } from './utils/http'
 
 const db = createDatabase(sqlite({ path: './test/data/tokens.sqlite3' }))
 const now = () => Math.floor(Date.now() / 1000)
+const sha256 = (token: string) => createHash('sha256').update(token).digest('hex')
 
 beforeAll(async () => {
   await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
@@ -18,6 +19,26 @@ beforeAll(async () => {
   await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (2, 'Nitai', 'n@example.com', 'secret-hash', NULL)`
   // Empty string instead of NULL in the legacy column
   await db.sql`INSERT INTO users (id, name, email, password, token) VALUES (9, 'Jagai', 'j@example.com', 'secret-hash', '')`
+
+  // The token table as 2.0.0 and 2.0.1 created it, with two logins: the module has to upgrade it
+  await db.sql`CREATE TABLE personal_access_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    user_created_at TEXT,
+    name TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL DEFAULT 'access',
+    abilities TEXT NOT NULL,
+    last_used_at INTEGER,
+    expires_at INTEGER,
+    created_at INTEGER NOT NULL
+  )`
+  for (const login of ['old-login-a', 'old-login-b']) {
+    for (const type of ['access', 'refresh']) {
+      await db.sql`INSERT INTO personal_access_tokens (user_id, name, token, type, abilities, expires_at, created_at)
+        VALUES ('1', 'default', ${sha256(`${login}-${type}`)}, ${type}, '["read"]', ${now() + 3600}, ${now()})`
+    }
+  }
 })
 afterAll(async () => {
   await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
@@ -33,6 +54,9 @@ const login = async (body: Record<string, unknown> = {}) => {
 }
 const withToken = (token: string) => ({
   headers: { Token: token },
+})
+const refresh = (refreshToken: string) => request('POST', '/api/refresh', {
+  body: { refreshToken },
 })
 
 describe('tokens', async () => {
@@ -129,6 +153,28 @@ describe('tokens', async () => {
       expect((await request('GET', '/api/me', withToken(tokens.token))).status).toBe(401)
     })
 
+    it('revokes the refresh token of the same login on logout', async () => {
+      const { body: tokens } = await login()
+      const { body: otherDevice } = await login()
+      await request('POST', '/api/logout', withToken(tokens.token))
+
+      expect((await refresh(tokens.refreshToken)).status).toBe(401)
+      // Other logins of the user are not affected
+      expect((await request('GET', '/api/me', withToken(otherDevice.token))).status).toBe(200)
+      expect((await refresh(otherDevice.refreshToken)).status).toBe(200)
+    })
+
+    it('still revokes the current refresh token when logging out after a refresh', async () => {
+      const { body: tokens } = await login()
+      const { body: rotated } = await refresh(tokens.refreshToken)
+
+      // The access token from before the refresh belongs to the same login
+      await request('POST', '/api/logout', withToken(tokens.token))
+
+      expect((await request('GET', '/api/me', withToken(rotated.token))).status).toBe(401)
+      expect((await refresh(rotated.refreshToken)).status).toBe(401)
+    })
+
     it('still accepts legacy tokens from the users table', async () => {
       const res = await request('GET', '/api/me', withToken('legacy-token-1'))
       expect(res.status).toBe(200)
@@ -137,6 +183,25 @@ describe('tokens', async () => {
         tokenId: null,
         abilities: ['*'],
       })
+    })
+  })
+
+  describe('tokens issued before the upgrade to token pairs', () => {
+    it('keep working, and logout revokes only the token used', async () => {
+      expect((await request('GET', '/api/me', withToken('old-login-a-access'))).status).toBe(200)
+
+      const res = await request('POST', '/api/logout', withToken('old-login-a-access'))
+      expect(res.body).toEqual({ revoked: true })
+      expect((await request('GET', '/api/me', withToken('old-login-a-access'))).status).toBe(401)
+      expect((await request('GET', '/api/me', withToken('old-login-b-access'))).status).toBe(200)
+    })
+
+    it('become a pair on the next refresh', async () => {
+      const { status, body: rotated } = await refresh('old-login-b-refresh')
+      expect(status).toBe(200)
+
+      await request('POST', '/api/logout', withToken(rotated.token))
+      expect((await refresh(rotated.refreshToken)).status).toBe(401)
     })
   })
 

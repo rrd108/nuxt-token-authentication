@@ -56,6 +56,7 @@ We've successfully implemented a comprehensive database schema and migration sys
 2. **create_personal_access_tokens_table** (v1)
 3. **update_users_table** (v3)
 4. **create_password_reset_tokens_table** (v4)
+5. **add_pair_id_to_token_table** (v5)
 
 ### CLI Commands
 

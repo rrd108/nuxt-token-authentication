@@ -11,6 +11,8 @@ export interface User {
 export interface PersonalAccessToken {
   id: number
   user_id: string
+  /** Shared by the tokens of one login, `null` for tokens issued before 2.0.2 */
+  pair_id: string | null
   name: string
   /** SHA-256 hash of the token */
   token: string

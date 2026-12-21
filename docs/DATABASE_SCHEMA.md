@@ -47,6 +47,7 @@ CREATE TABLE personal_access_tokens (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,
   user_created_at TEXT,
+  pair_id TEXT,
   name TEXT NOT NULL,
   token TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL DEFAULT 'access',
@@ -63,6 +64,7 @@ CREATE INDEX personal_access_tokens_user_id ON personal_access_tokens (user_id);
 - `id`: Primary key
 - `user_id`: `id` of the user in `authTable` (stored as text, so any id type works)
 - `user_created_at`: the user's `created_at` when the token was issued. Tokens whose value no longer matches (the user was deleted and the id reused) are rejected. `NULL` when `authTable` has no `created_at` column.
+- `pair_id`: Shared by all tokens of one login, also after refreshing. Logging out deletes every row with the same value. `NULL` for tokens issued before 2.0.2, where logging out deletes only the access token and leaves the refresh token valid. Added automatically to tables created by earlier versions.
 - `name`: Label of the token, e.g. a device name
 - `token`: SHA-256 hash of the token. The plain token is never stored.
 - `type`: `access` or `refresh`. Refresh tokens are rejected as access tokens.
@@ -137,6 +139,9 @@ CREATE TABLE migrations (
 
 4. **create_password_reset_tokens_table** (v4)
    - Creates the password reset tokens table with indexes
+
+5. **add_pair_id_to_token_table** (v5)
+   - Adds the `pair_id` column to token tables created by earlier versions
 
 ### Running Migrations
 
