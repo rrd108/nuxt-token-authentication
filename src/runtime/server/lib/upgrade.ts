@@ -13,12 +13,12 @@ export interface UpgradeRequest {
  * The path as h3 reads it to choose the WebSocket handler: not normalized (`..` stays) and
  * with `\` as `/`. Otherwise a crafted URL could reach one route and be checked as another.
  */
-export const upgradePath = (request: UpgradeRequest) => request.url
+const upgradePath = (request: UpgradeRequest) => request.url
   .replace(/\\/g, '/')
   .replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, '')
   .split(/[?#]/)[0] || '/'
 
-/** An h3 event with the parts the token check uses: headers, client IP and response headers */
+/** An h3 event with the parts the token check uses: path, headers, client IP and response headers */
 export const toUpgradeEvent = (request: UpgradeRequest): H3Event => {
   // Only the Node.js server gives access to the socket, in a private property of the request
   const { socket } = (request as { _req?: Partial<IncomingMessage> })._req ?? {}

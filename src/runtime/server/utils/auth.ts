@@ -6,7 +6,7 @@ import { authenticate } from '../lib/authenticate'
 import { now, resetDbOnConnectionError, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
 import { clearLegacyToken, deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
-import { toRejection, toUpgradeEvent, upgradePath } from '../lib/upgrade'
+import { toRejection, toUpgradeEvent } from '../lib/upgrade'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -111,7 +111,7 @@ export const clearAuthCookie = (event: H3Event): void => removeSessionCookie(eve
 export async function authenticateUpgrade(request: UpgradeRequest): Promise<void> {
   const event = toUpgradeEvent(request)
   try {
-    const auth = await authenticate(event, upgradePath(request), true)
+    const auth = await authenticate(event, event.path, true)
     if (auth)
       request.context.auth = auth
   }
