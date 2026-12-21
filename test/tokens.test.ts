@@ -280,6 +280,47 @@ describe('tokens', async () => {
     })
   })
 
+  describe('concurrent requests', () => {
+    /** Runs the operations at the same moment, authenticated with the access token of the login */
+    const race = async (tokens: { token: string, refreshToken: string }, operations: string[]) => {
+      const { status, body } = await request('POST', '/api/race', {
+        ...withToken(tokens.token),
+        body: { refreshToken: tokens.refreshToken, operations },
+      })
+      expect(status).toBe(200)
+      return body as { status: number, body?: any }[]
+    }
+
+    it('lets only one of several refreshes with the same token succeed', async () => {
+      const { body: tokens } = await login()
+      const results = await race(tokens, ['refresh', 'refresh', 'refresh'])
+
+      expect(results.map(({ status }) => status).sort()).toEqual([200, 401, 401])
+      const { body: rotated } = results.find(({ status }) => status === 200)!
+      expect((await request('GET', '/api/me', withToken(rotated.token))).status).toBe(200)
+      expect((await refresh(rotated.refreshToken)).status).toBe(200)
+    })
+
+    it.each([
+      ['logout', 'refresh'],
+      ['refresh', 'logout'],
+      ['revokeAll', 'refresh'],
+      ['refresh', 'revokeAll'],
+    ])('leaves no live tokens when %s and %s overlap', async (...operations) => {
+      const { body: tokens } = await login()
+      const results = await race(tokens, operations)
+
+      const refreshed = results[operations.indexOf('refresh')]
+      const revoked = results[1 - operations.indexOf('refresh')]
+      expect(revoked.status).toBe(200)
+      expect([200, 401]).toContain(refreshed.status)
+      for (const pair of [tokens, refreshed.body].filter(Boolean)) {
+        expect((await request('GET', '/api/me', withToken(pair.token))).status).toBe(401)
+        expect((await refresh(pair.refreshToken)).status).toBe(401)
+      }
+    })
+  })
+
   describe('abilities', () => {
     it('defaults to the configured tokenAbilities, without adding \'*\'', async () => {
       const { body: tokens } = await login()

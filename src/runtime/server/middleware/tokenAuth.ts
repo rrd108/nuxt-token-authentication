@@ -1,5 +1,5 @@
-import type { Database } from 'db0'
 import type { H3Event } from 'h3'
+import type { Queryable } from '../lib/transaction'
 import type { AuthContext } from '../types'
 import { createError, defineEventHandler, getCookie, getHeader } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
@@ -71,7 +71,7 @@ const warnLegacyLookupFailed = (error: unknown) => {
   console.warn(`[nuxt-token-authentication] Legacy token lookup in "${authTable}.${tokenField}" failed. If you do not use legacy tokens, set \`legacyTokens: false\`.`, error)
 }
 
-async function lookup(db: Database, token: string): Promise<Lookup> {
+async function lookup(db: Queryable, token: string): Promise<Lookup> {
   const options = useAuthOptions()
 
   let row: Awaited<ReturnType<typeof findToken>>

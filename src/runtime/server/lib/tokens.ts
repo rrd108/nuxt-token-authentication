@@ -1,8 +1,9 @@
-import type { Database } from 'db0'
 import type { CreateTokenOptions, IssuedTokens } from '../types'
+import type { Queryable, TokenDb } from './transaction'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createError } from 'h3'
 import { now, useAuthOptions } from './db'
+import { affectedRows } from './transaction'
 
 export type TokenType = 'access' | 'refresh'
 
@@ -62,7 +63,7 @@ export const isPlausibleToken = (value: unknown): value is string =>
 
 export const isExpired = (row: TokenRow) => row.expiresAt !== null && row.expiresAt <= now()
 
-export async function findUser(db: Database, userId: string): Promise<Record<string, unknown> | undefined> {
+export async function findUser(db: Queryable, userId: string): Promise<Record<string, unknown> | undefined> {
   const { authTable } = useAuthOptions()
   const { rows } = await db.sql`SELECT * FROM {${authTable}} WHERE id = ${userId} LIMIT 1`
   return rows?.[0]
@@ -87,7 +88,7 @@ export const userStamp = (user: Record<string, unknown>): string | null => {
 export const issuedFor = (row: TokenRow, user: Record<string, unknown>) =>
   row.userCreatedAt === null || row.userCreatedAt === userStamp(user)
 
-export async function findToken(db: Database, plainToken: string, type: TokenType): Promise<TokenRow | undefined> {
+export async function findToken(db: Queryable, plainToken: string, type: TokenType): Promise<TokenRow | undefined> {
   const { tokenTable } = useAuthOptions()
   const { rows } = await db.sql`SELECT * FROM {${tokenTable}} WHERE token = ${hashToken(plainToken)} AND type = ${type} LIMIT 1`
   const row = rows?.[0]
@@ -106,7 +107,7 @@ export async function findToken(db: Database, plainToken: string, type: TokenTyp
   }
 }
 
-async function insertToken(db: Database, userId: string, userCreatedAt: string | null, pairId: string, name: string, type: TokenType, abilities: string[], lifetime: number | null) {
+async function insertToken(db: Queryable, userId: string, userCreatedAt: string | null, pairId: string, name: string, type: TokenType, abilities: string[], lifetime: number | null) {
   const { tokenTable } = useAuthOptions()
   const token = generateToken()
   const createdAt = now()
@@ -122,7 +123,7 @@ async function insertToken(db: Database, userId: string, userCreatedAt: string |
 }
 
 /** `pairId`: the login to continue (refresh rotation). A new login gets a new id. */
-export async function issueTokens(db: Database, userId: string | number, options: CreateTokenOptions = {}, pairId: string = randomUUID()): Promise<IssuedTokens> {
+export async function issueTokens(db: Queryable, userId: string | number, options: CreateTokenOptions = {}, pairId: string = randomUUID()): Promise<IssuedTokens> {
   const config = useAuthOptions()
   const id = String(userId)
   const name = options.name ?? 'default'
@@ -151,18 +152,46 @@ export async function issueTokens(db: Database, userId: string | number, options
   return issued
 }
 
+/**
+ * Replace a refresh token with a new pair of the same login.
+ * Returns `undefined` if the token is gone (used by another request or revoked in the
+ * meantime), or if its user was deleted, even when a new user got the same id.
+ */
+export const rotateRefreshToken = (db: TokenDb, row: TokenRow): Promise<IssuedTokens | undefined> =>
+  db.transaction(row.userId, async (tx) => {
+    // The delete decides which one of several concurrent requests gets the new pair
+    const deleted = await tx.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE id = ${row.id}`
+    if (affectedRows(deleted) !== 1)
+      return undefined
+    const user = await findUser(tx, row.userId)
+    if (!user || !issuedFor(row, user))
+      return undefined
+    return issueTokens(tx, row.userId, { name: row.name, abilities: row.abilities }, row.pairId ?? undefined)
+  })
+
 /** Delete a token and every other token of the same login (also those issued by refreshing it) */
-export async function deleteTokenPair(db: Database, tokenId: number): Promise<void> {
+export async function deleteTokenPair(db: TokenDb, tokenId: number): Promise<void> {
   const { tokenTable } = useAuthOptions()
-  // Two steps: MySQL cannot select from the table it deletes from
+  // Before the transaction: its lock needs the user id
   const { rows } = await db.sql`SELECT * FROM {${tokenTable}} WHERE id = ${tokenId} LIMIT 1`
   const row = rows?.[0]
-  if (row?.pair_id) {
-    // `user_id` is indexed, `pair_id` is not
-    await db.sql`DELETE FROM {${tokenTable}} WHERE user_id = ${String(row.user_id)} AND pair_id = ${String(row.pair_id)}`
+  if (!row)
     return
-  }
-  await db.sql`DELETE FROM {${tokenTable}} WHERE id = ${tokenId}`
+  const userId = String(row.user_id)
+  await db.transaction(userId, async (tx) => {
+    if (row.pair_id) {
+      // `user_id` is indexed, `pair_id` is not
+      await tx.sql`DELETE FROM {${tokenTable}} WHERE user_id = ${userId} AND pair_id = ${String(row.pair_id)}`
+      return
+    }
+    await tx.sql`DELETE FROM {${tokenTable}} WHERE id = ${tokenId}`
+  })
 }
+
+/** Delete every token of a user */
+export const deleteUserTokens = (db: TokenDb, userId: string): Promise<void> =>
+  db.transaction(userId, async (tx) => {
+    await tx.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE user_id = ${userId}`
+  })
 
 export const tokenCan = (abilities: string[], ability: string) => abilities.includes('*') || abilities.includes(ability)

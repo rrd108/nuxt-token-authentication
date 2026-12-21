@@ -3,7 +3,7 @@ import type { CreateTokenOptions, IssuedTokens } from '../types'
 import { createError } from 'h3'
 import { now, resetDb, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
-import { deleteTokenPair, findToken, findUser, isExpired, isPlausibleToken, issuedFor, issueTokens, tokenCan } from '../lib/tokens'
+import { deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
   const current = useDb()
@@ -34,15 +34,12 @@ export const refreshToken = (plainRefreshToken: string): Promise<IssuedTokens> =
     const row = isPlausibleToken(plainRefreshToken)
       ? await findToken(db, plainRefreshToken, 'refresh')
       : undefined
-    const user = row && !isExpired(row)
-      ? await findUser(db, row.userId)
+    const issued = row && !isExpired(row)
+      ? await rotateRefreshToken(db, row)
       : undefined
-    // Unknown, expired, user deleted, or a new user who got a deleted user's id
-    if (!row || !user || !issuedFor(row, user))
+    if (!issued)
       throw createError({ statusCode: 401, statusMessage: 'Invalid refresh token' })
-
-    await db.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE id = ${row.id}`
-    return issueTokens(db, row.userId, { name: row.name, abilities: row.abilities }, row.pairId ?? undefined)
+    return issued
   })
 
 /**
@@ -61,7 +58,7 @@ export const revokeToken = async (event: H3Event): Promise<boolean> => {
 
 /** Revoke every token of a user, e.g. after a password change. */
 export const revokeAllTokens = async (userId: string | number): Promise<void> => {
-  await withDb(db => db.sql`DELETE FROM {${useAuthOptions().tokenTable}} WHERE user_id = ${String(userId)}`)
+  await withDb(db => deleteUserTokens(db, String(userId)))
 }
 
 /** Delete all expired tokens. Run it from a scheduled task if you have many users. */

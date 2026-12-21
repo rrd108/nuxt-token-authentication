@@ -1,8 +1,9 @@
-import type { Database } from 'db0'
 import type { ModuleOptions } from '../../../module'
+import type { TokenDb } from './transaction'
 import { createDatabase } from 'db0'
 import { useRuntimeConfig } from '#imports'
 import { ensureTokenTable } from './tokenTable'
+import { withTransactions } from './transaction'
 
 export const useAuthOptions = () => useRuntimeConfig().nuxtTokenAuthentication as Required<ModuleOptions>
 
@@ -21,12 +22,12 @@ const getConnector = async (name: string) => {
 
 // One database instance per server process. Creating one per request opened a new
 // connection (or sqlite file handle) on every request and never closed it.
-let dbPromise: Promise<Database> | undefined
+let dbPromise: Promise<TokenDb> | undefined
 
-export const useDb = (): Promise<Database> => {
+export const useDb = (): Promise<TokenDb> => {
   if (!dbPromise) {
     const options = useAuthOptions()
-    const current: Promise<Database> = getConnector(options.connector.name)
+    const current: Promise<TokenDb> = getConnector(options.connector.name)
       .then(async (connector) => {
         const db = createDatabase(connector(options.connector.options))
         try {
@@ -36,7 +37,7 @@ export const useDb = (): Promise<Database> => {
           // e.g. no CREATE or ALTER permission: legacy tokens keep working, new tokens need the table
           console.warn(`[nuxt-token-authentication] could not create or update the "${options.tokenTable}" table`, error)
         }
-        return db
+        return withTransactions(db, options.tokenTable)
       })
       .catch((error) => {
         if (dbPromise === current)
@@ -52,7 +53,7 @@ export const useDb = (): Promise<Database> => {
  * Drop the cached instance after a failed query. The connection may be dead
  * (e.g. MySQL wait_timeout, DB restart); the next request reconnects.
  */
-export const resetDb = (failed: Promise<Database>) => {
+export const resetDb = (failed: Promise<TokenDb>) => {
   if (dbPromise === failed) {
     dbPromise = undefined
     failed.then(db => db.dispose()).catch(() => {})

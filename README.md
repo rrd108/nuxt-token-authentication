@@ -138,7 +138,7 @@ These are auto-imported in your server code:
 | Helper | |
 | --- | --- |
 | `createToken(userId, { name?, abilities?, expiresIn?, refresh? })` | Issue an access token and, unless `refresh: false`, a refresh token. The plain tokens are only returned now; the database stores their hashes. |
-| `refreshToken(refreshToken)` | Exchange a refresh token for a new pair. The used refresh token is revoked. Throws `401` if it is invalid or expired. |
+| `refreshToken(refreshToken)` | Exchange a refresh token for a new pair. The used refresh token is revoked: of several simultaneous requests with the same token only one succeeds. Throws `401` if it is invalid, expired or already used. |
 | `revokeToken(event)` | Log out: revoke the token used for this request and the refresh token of the same login, and clear the session cookie. |
 | `revokeAllTokens(userId)` | Revoke every token of a user, e.g. after a password change, or **when you delete the user**. |
 | `requireAbility(event, ability)` | Throw `403` unless the request's token has the ability. |

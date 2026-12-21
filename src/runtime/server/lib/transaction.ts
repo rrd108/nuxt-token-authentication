@@ -1,0 +1,77 @@
+import type { Database } from 'db0'
+
+/** Runs queries: the shared connection, or an open transaction on it */
+export type Queryable = Pick<Database, 'sql'>
+
+export interface TokenDb extends Queryable {
+  /**
+   * Run `fn` in a transaction that holds the lock of the user's tokens, so changes to
+   * them (rotation, revocation) happen one after the other, also across server processes.
+   * Use only the passed `tx` inside `fn`: queries on the `TokenDb` wait for it to finish.
+   */
+  transaction: <T>(userId: string, fn: (tx: Queryable) => Promise<T>) => Promise<T>
+  dispose: () => Promise<void>
+}
+
+async function begin(db: Database, table: string, userId: string) {
+  switch (db.dialect) {
+    case 'mysql':
+      await db.sql`BEGIN`
+      // Also locks the gaps between the rows, so it covers tokens that are about to be inserted
+      await db.sql`SELECT id FROM {${table}} WHERE user_id = ${userId} FOR UPDATE`
+      return
+    case 'postgresql':
+      // Row locks do not cover rows inserted while waiting for them. Read committed: the
+      // queries after the lock have to see what its previous holder committed.
+      await db.sql`BEGIN ISOLATION LEVEL READ COMMITTED`
+      await db.sql`SELECT pg_advisory_xact_lock(hashtext(${`${table}:${userId}`}))`
+      return
+    default:
+      // Takes the write lock of the whole database now, not at the first write
+      await db.sql`BEGIN IMMEDIATE`
+  }
+}
+
+/**
+ * db0 has no transactions, and all requests share one connection: a plain `BEGIN` would
+ * pull the queries of other requests into the transaction. Here they wait until it ends.
+ */
+export function withTransactions(db: Database, table: string): TokenDb {
+  // Settles when the last queued transaction has ended, never rejects
+  let idle: Promise<unknown> = Promise.resolve()
+
+  const run = async <T>(userId: string, fn: (tx: Queryable) => Promise<T>): Promise<T> => {
+    try {
+      await begin(db, table, userId)
+      const result = await fn(db)
+      await db.sql`COMMIT`
+      return result
+    }
+    catch (error) {
+      await db.sql`ROLLBACK`.catch((rollbackError) => {
+        // The state of the connection is unknown: not an HTTP error, so the caller reconnects
+        throw new Error(`Token transaction failed (${error}) and could not be rolled back (${rollbackError})`)
+      })
+      throw error
+    }
+  }
+
+  return {
+    sql: async (strings, ...values) => {
+      await idle
+      return db.sql(strings, ...values)
+    },
+    transaction: (userId, fn) => {
+      const result = idle.then(() => run(userId, fn))
+      idle = result.catch(() => {})
+      return result
+    },
+    dispose: () => db.dispose(),
+  }
+}
+
+/** Number of rows a write changed. Each connector returns it under a different name. */
+export const affectedRows = (result: unknown): number => {
+  const { changes, affectedRows: affected, rowCount } = result as Record<string, number | undefined>
+  return Number(changes ?? affected ?? rowCount ?? 0)
+}
