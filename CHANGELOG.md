@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.2.0
+
+[compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.1.1...v2.2.0)
+
+### 🚀 Enhancements
+
+- Check tokens on selected routes only, list and revoke single tokens ([98e1650](https://github.com/rrd108/nuxt-token-authentication/commit/98e1650))
+
+### 📖 Documentation
+
+- Add the upgrade note for 2.1.1 ([40c7d28](https://github.com/rrd108/nuxt-token-authentication/commit/40c7d28))
+
+### ❤️ Contributors
+
+- Rrd108 ([@rrd108](https://github.com/rrd108))
+
 ## v2.1.1
 
 [compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.1.0...v2.1.1)
