@@ -16,6 +16,23 @@ export interface TokenDb extends Queryable {
   dispose: () => Promise<void>
 }
 
+/**
+ * Let queries on this connection wait at most 5 seconds for a lock. All requests share the
+ * connection, and Postgres would wait forever, e.g. for the row of a user that the app
+ * changed in a transaction which itself waits for `revokeAllTokens`.
+ */
+export async function limitLockWait(db: Pick<Database, 'dialect' | 'sql'>) {
+  switch (db.dialect) {
+    case 'mysql':
+      // Rows, then tables (for ALTER TABLE)
+      await db.sql`SET SESSION innodb_lock_wait_timeout = 5`
+      await db.sql`SET SESSION lock_wait_timeout = 5`
+      return
+    case 'postgresql':
+      await db.sql`SET lock_timeout = '5s'`
+  }
+}
+
 async function begin(db: Database) {
   switch (db.dialect) {
     case 'mysql':

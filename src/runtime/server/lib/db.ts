@@ -4,7 +4,7 @@ import { createDatabase } from 'db0'
 import { useRuntimeConfig } from '#imports'
 import { isConnectionError } from './connectionError'
 import { ensureTokenTable } from './tokenTable'
-import { withTransactions } from './transaction'
+import { limitLockWait, withTransactions } from './transaction'
 
 export const useAuthOptions = () => useRuntimeConfig().nuxtTokenAuthentication as Required<ModuleOptions>
 
@@ -59,6 +59,13 @@ const connect = async () => {
   const connector = await getConnector(name)
   const database = createDatabase(connector(options))
   const db = withTransactions(database, tokenTable)
+  await limitLockWait(database).catch((error) => {
+    if (isConnectionError(error)) {
+      db.dispose().catch(() => {})
+      throw error
+    }
+    console.warn('[nuxt-token-authentication] could not limit how long queries wait for a lock', error)
+  })
   await prepareTable(db)
   return db
 }

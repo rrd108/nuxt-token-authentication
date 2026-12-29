@@ -1,6 +1,6 @@
 import { createError } from 'h3'
 import { describe, expect, it } from 'vitest'
-import { BrokenConnectionError, isConnectionError } from '../src/runtime/server/lib/connectionError'
+import { BrokenConnectionError, isConnectionError, isLockTimeout } from '../src/runtime/server/lib/connectionError'
 
 // As the drivers throw them. mysql2's promise API drops the `fatal` flag of the original error.
 const driverError = (message: string, code?: string) => Object.assign(new Error(message), { code })
@@ -116,5 +116,16 @@ describe('isConnectionError', () => {
     expect(isConnectionError(driverError('invalid input syntax for type uuid: "Connection terminated"', '22P02'))).toBe(false)
     expect(isConnectionError(driverError('Connection terminated', '22P02'))).toBe(false)
     expect(isConnectionError(driverError('bad value: Connection terminated'))).toBe(false)
+  })
+})
+
+describe('isLockTimeout', () => {
+  it.each(['55P03', 'ER_LOCK_WAIT_TIMEOUT', 'SQLITE_BUSY'])('is true for %s', (code) => {
+    expect(isLockTimeout(driverError('lock timeout', code))).toBe(true)
+  })
+
+  it('is false for other errors', () => {
+    expect(isLockTimeout(driverError('Column \'token\' cannot be null', 'ER_BAD_NULL_ERROR'))).toBe(false)
+    expect(isLockTimeout(undefined)).toBe(false)
   })
 })

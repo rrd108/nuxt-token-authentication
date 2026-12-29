@@ -2,6 +2,7 @@ import type { CreateTokenOptions, IssuedTokens } from '../types'
 import type { Queryable, TokenDb } from './transaction'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createError } from 'h3'
+import { isLockTimeout } from './connectionError'
 import { now, useAuthOptions } from './db'
 import { affectedRows } from './transaction'
 
@@ -222,14 +223,23 @@ export async function clearLegacyToken(db: TokenDb, userId: string): Promise<voi
   const token = await findLegacyToken(db, userId)
   if (!token)
     return
-  try {
-    await db.sql`UPDATE {${authTable}} SET {${tokenField}} = NULL WHERE id = ${userId}`
+  const update = async (value: string | null) => {
+    try {
+      await db.sql`UPDATE {${authTable}} SET {${tokenField}} = ${value} WHERE id = ${userId}`
+      return true
+    }
+    catch (error) {
+      if (isLockTimeout(error))
+        throw new Error(`The legacy token of user "${userId}" could not be cleared: the user's row is locked. If your own transaction changed it, revoke the tokens after the COMMIT.`, { cause: error })
+      if (value === null)
+        return false
+      throw error
+    }
   }
-  catch {
-    // NOT NULL column. It may be UNIQUE too, so not `''` but a random value nobody knows,
-    // no longer than the old one to fit the column.
-    await db.sql`UPDATE {${authTable}} SET {${tokenField}} = ${generateToken().slice(0, token.length)} WHERE id = ${userId}`
-  }
+  // If the column is NOT NULL: it may be UNIQUE too, so not `''` but a random value nobody
+  // knows, no longer than the old one to fit the column.
+  if (!await update(null))
+    await update(generateToken().slice(0, token.length))
 }
 
 export const tokenCan = (abilities: string[], ability: string) => abilities.includes('*') || abilities.includes(ability)

@@ -193,6 +193,8 @@ On authenticated requests, `event.context.auth` holds `{ user, abilities, tokenI
 
 Call `revokeAllTokens(user.id)` when you delete a user. SQLite gives a deleted user's id to the next new user (unless the id column is `AUTOINCREMENT`), and tokens point to user ids. If your users table has a `created_at` column, the module also notices that a token belongs to an earlier user with the same id and rejects it; without that column, only `revokeAllTokens` protects you.
 
+If you change or delete the user in a transaction of your own, call `revokeAllTokens` **after** the `COMMIT`. The module uses its own connection, so inside the transaction it can have to wait for the user's row: it gives up after 5 seconds and throws, and other requests wait meanwhile.
+
 ### Refresh tokens
 
 Access tokens are short-lived. When one expires the API answers `401` with the status message `Token expired`; exchange the refresh token for a new pair:

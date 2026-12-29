@@ -53,6 +53,12 @@ const CONNECTION_MESSAGES = new Set([
   'The database connection is not open',
 ])
 
+const LOCK_TIMEOUT_CODES = new Set(['55P03', 'ER_LOCK_WAIT_TIMEOUT', 'SQLITE_BUSY'])
+
+/** Whether the query gave up waiting for a lock that another connection holds */
+export const isLockTimeout = (error: unknown): boolean =>
+  error instanceof Error && LOCK_TIMEOUT_CODES.has((error as { code?: string }).code ?? '')
+
 /**
  * Whether the error means that the database connection is lost or unusable, as opposed to
  * a failed query. Clients can cause failed queries (e.g. a token the column's encoding
