@@ -145,7 +145,9 @@ A `noAuthRoutes` entry with a `[param]` segment exempts only the route it names,
 | `GET /api/orders/123`, without an `orders/[id]` route | a catch-all, e.g. `server/api/[...path].ts` | **required** |
 | `GET /api/orders/123`, if only `orders/[id].delete.ts` exists | a catch-all, e.g. `server/api/orders/[...].ts` | **required**, even if you list the catch-all |
 
-> **Upgrading from 2.0.1 or earlier:** a `[param]` entry used to exempt every path that fits the pattern, so the last two requests in the table needed no token. If one of your public routes answers `401` after upgrading, add an entry that names it.
+> **Upgrading from 2.0.1 or earlier:** a `[param]` entry used to exempt every path that fits the pattern, so none of the requests in the table needed a token. If one of your public routes answers `401` after upgrading, add an entry that names it.
+
+> **Upgrading from 2.1.0 or earlier:** a public route with a `[param]` entry may now answer `401` if the files of its path use different param names, for example `orders/[id].get.ts` next to `orders/[itemId].post.ts`. Use the same param name in all files of the path. If a public request is served by a catch-all because the more specific route does not handle its method, add a file for that method to the specific route.
 
 The last row applies whenever the route a path belongs to does not handle the method and the router falls back to another one. So give the files of one path the same param name: next to `orders/[id].get.ts`, a `[param]` entry exempts `orders/[id].post.ts`, but may not exempt `orders/[orderId].post.ts`.
 

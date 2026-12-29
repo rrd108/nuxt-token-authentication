@@ -4,6 +4,8 @@
 
 [compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.1.0...v2.1.1)
 
+> **Upgrading from 2.1.0 or earlier:** a public route with a `[param]` entry in `noAuthRoutes` may now answer `401` if the files of its path use different param names, for example `orders/[id].get.ts` next to `orders/[itemId].post.ts`. Use the same param name in all files of the path. If a public request is served by a catch-all because the more specific route does not handle its method, add a file for that method to the specific route. See [Routes without authentication](https://github.com/rrd108/nuxt-token-authentication#routes-without-authentication).
+
 ### 🩹 Fixes
 
 - Require a token when the router falls back to a noAuthRoutes route ([7129beb](https://github.com/rrd108/nuxt-token-authentication/commit/7129beb))
