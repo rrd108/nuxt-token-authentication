@@ -122,6 +122,21 @@ describe('middleware', async () => {
     expect(error.statusCode).toBe(401)
   })
 
+  it('requires a token when an earlier request changed which route the router falls back to', async () => {
+    // `summaries/export` only handles POST. The router remembers the fallback of the GET (the catch-all),
+    // but the DELETE must not be exempted for it: `summaries/[id].delete.ts` may serve it.
+    for (const method of ['GET', 'DELETE'] as const) {
+      const error = await $fetch<any>('/api/summaries/export', { method }).catch(err => err)
+      expect(error.statusCode, method).toBe(401)
+    }
+  })
+
+  it('requires a token when an exempt route is only reached as a fallback', async () => {
+    // `POST:/api/hooks/[...]` is listed, but the path belongs to `hooks/[id]`, which only handles DELETE
+    const error = await $fetch<any>('/api/hooks/x', { method: 'POST' }).catch(err => err)
+    expect(error.statusCode).toBe(401)
+  })
+
   it('does not exempt a [param] route through an entry with a suffix', async () => {
     // `GET:/api/carts/[id].json` is listed, but the route is `carts/[id].get.ts`
     const error = await $fetch<any>('/api/carts/12.json').catch(err => err)

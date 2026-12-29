@@ -35,21 +35,36 @@ const namesRoute = (routePattern: string, route: string) =>
   toNitroRoute(routePattern) === route || entryWithoutNames(routePattern) === routeWithoutNames(route)
 
 let routeFinder: Router | undefined
+const routeMethods = new Map<string, Set<string>>()
 
 /**
- * The route that will handle the request, e.g. `/api/orders/:id`. Asks a copy of Nitro's
- * router, whose handlers only return their route, so precedence and the fallback to
- * another route when the method does not fit are the same as in the real one.
+ * The route that handles the request itself, e.g. `/api/orders/:id`. `undefined` if the route
+ * the path belongs to does not handle the method: the router then falls back to another
+ * route, but which one can depend on earlier requests, so it cannot be predicted safely.
  */
 const findRoute = async (method: string, path: string): Promise<string | undefined> => {
   if (!routeFinder) {
-    routeFinder = createRouter()
+    // A copy of Nitro's router that ignores methods, so it never falls back
+    const finder = createRouter()
     for (const { route, method, middleware } of handlers as NitroHandler[]) {
-      if (route && !middleware)
-        routeFinder.use(route, defineEventHandler(() => route), method)
+      if (!route || middleware)
+        continue
+      if (!routeMethods.has(route)) {
+        routeMethods.set(route, new Set())
+        finder.use(route, defineEventHandler(() => route))
+      }
+      for (const name of [method || 'all'].flat())
+        routeMethods.get(route)!.add(name)
     }
+    routeFinder = finder
   }
-  return await routeFinder.handler({ method, path, context: {} } as H3Event)
+  const route = await routeFinder.handler({ method, path, context: {} } as H3Event) as string | undefined
+  const methods = route === undefined
+    ? undefined
+    : routeMethods.get(route)
+  return methods?.has(method.toLowerCase()) || methods?.has('all')
+    ? route
+    : undefined
 }
 
 /** Whether `noAuthRoutes` exempts the request from authentication */
