@@ -56,6 +56,7 @@ All options, with their defaults:
 | `tokenHeader` | `'Token'` | Header carrying the token, e.g. `'Authorization'`. |
 | `prefix` | `''` | Text before the token in the header, e.g. `'Bearer'`. |
 | `noAuthRoutes` | `[]` | `'METHOD:/path'`; `[param]` matches one path segment, everything else is matched literally. A `[param]` entry exempts only the route it names, see [below](#routes-without-authentication). |
+| `authRoutes` | `[]` | Check tokens only on these routes, e.g. `['/api/mcp']`; if empty, on every `/api` route, see [below](#tokens-on-selected-routes-only). |
 | `tokenTable` | `'personal_access_tokens'` | Table of hashed tokens. Created automatically. |
 | `tokenExpiration` | `3600` (1 hour) | Access token lifetime in seconds, `0` for no expiry. |
 | `refreshTokenExpiration` | `2592000` (30 days) | Refresh token lifetime in seconds, `0` to not issue refresh tokens. |
@@ -130,7 +131,7 @@ await $fetch("/api/orders", {
 });
 ```
 
-Every `/api` and `/api/*` route except `noAuthRoutes` then requires a valid token. Routes outside `/api` (e.g. `server/routes/`) are not protected.
+Every `/api` and `/api/*` route except `noAuthRoutes` then requires a valid token, unless you [select the routes](#tokens-on-selected-routes-only). Routes outside `/api` (e.g. `server/routes/`) are not protected.
 
 Two kinds of requests under `/api` never reach the token check, because Nitro handles them before or without middleware: [`routeRules` proxies](#routerules-proxies) and [WebSocket upgrades](#websockets).
 
@@ -152,6 +153,22 @@ A `noAuthRoutes` entry with a `[param]` segment exempts only the route it names,
 The last row applies whenever the route a path belongs to does not handle the method and the router falls back to another one. So give the files of one path the same param name: next to `orders/[id].get.ts`, a `[param]` entry exempts `orders/[id].post.ts`, but may not exempt `orders/[orderId].post.ts`.
 
 The param name in the entry does not have to be the same as in the file name. A catch-all entry (`GET:/api/files/[...slug]`) exempts its route for a single segment only: `/api/files/a`, but not `/api/files/a/b`.
+
+### Tokens on selected routes only
+
+If your app signs its users in another way, and only some routes need a token (e.g. an endpoint for scripts or AI agents), list those in `authRoutes`:
+
+```ts
+nuxtTokenAuthentication: {
+  authRoutes: ["/api/mcp", "/api/export/[id]"],
+}
+```
+
+The module then leaves every other `/api` route alone: **protect those yourself**. An entry is the path of the route file without a method, and covers every method of the route. `noAuthRoutes` still exempts single methods of a listed route.
+
+If an entry names no server route (e.g. a typo), the module logs an error and requires a token on every `/api` route. In the handler of a listed route, `requireAbility(event, ability)` also refuses requests that carry no token, so the route stays closed if it is ever left out of the list.
+
+`authenticateUpgrade` ignores `authRoutes`: it requires a token wherever you call it.
 
 ### `routeRules` proxies
 
@@ -183,6 +200,8 @@ These are auto-imported in your server code:
 | `refreshToken(refreshToken)` | Exchange a refresh token for a new pair. The used refresh token is revoked: of several simultaneous requests with the same token only one succeeds. Throws `401` if it is invalid, expired or already used. |
 | `revokeToken(event)` | Log out: revoke the token used for this request and the refresh token of the same login, and clear the session cookie. A legacy token is removed from `tokenField`, which logs out every device using it. |
 | `revokeAllTokens(userId)` | Revoke every token of a user, including the legacy token in `tokenField` (with `legacyTokens: true`), e.g. after a password change, or **when you delete the user**. |
+| `listTokens(userId)` | The access tokens of a user, the newest first: `{ id, name, abilities, lastUsedAt, expiresAt, createdAt }`. Expired tokens are included, legacy tokens are not. |
+| `revokeTokenById(tokenId)` | Revoke one token and the refresh token of the same login. Returns `false` if there is no such token. It does not check whose token it is: do that first if the id comes from a request. |
 | `requireAbility(event, ability)` | Throw `403` unless the request's token has the ability. |
 | `tokenHasAbility(event, ability)` | The same check, returning a boolean. |
 | `setAuthCookie(event, tokens)` / `clearAuthCookie(event)` | Store or remove the access token in the session cookie. |

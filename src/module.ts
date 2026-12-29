@@ -20,6 +20,11 @@ export interface ModuleOptions {
   }
   /** Routes that do not require authentication, e.g. `'POST:/api/auth/login'`, `'GET:/api/orders/[id]'` */
   noAuthRoutes: string[]
+  /**
+   * Check tokens only on these routes, e.g. `'/api/mcp'`, `'/api/orders/[id]'` (every method).
+   * Default: `[]`, every `/api` route needs a token
+   */
+  authRoutes?: string[]
   /** Value before the token in the header, e.g. `'Bearer'`. Default: none */
   prefix?: string
   /** Header carrying the token. Default: `'Token'` */
@@ -81,6 +86,7 @@ export const defaultOptions = {
   tokenHeader: 'Token',
   prefix: '',
   noAuthRoutes: [],
+  authRoutes: [],
   tokenTable: 'personal_access_tokens',
   tokenExpiration: 60 * 60, // 1 hour
   refreshTokenExpiration: 60 * 60 * 24 * 30, // 30 days
@@ -111,6 +117,8 @@ const serverHelpers = [
   'refreshToken',
   'revokeToken',
   'revokeAllTokens',
+  'revokeTokenById',
+  'listTokens',
   'pruneExpiredTokens',
   'tokenHasAbility',
   'requireAbility',

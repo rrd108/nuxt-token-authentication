@@ -8,6 +8,8 @@ export default defineNuxtConfig({
       'POST:/api/login',
       'POST:/api/refresh',
       'POST:/api/revoke-all',
+      'POST:/api/list-tokens',
+      'POST:/api/revoke-one',
       'POST:/api/db-instance',
     ],
     tokenAbilities: ['read', 'write'],

@@ -1,4 +1,4 @@
-import type { CreateTokenOptions, IssuedTokens } from '../types'
+import type { CreateTokenOptions, IssuedTokens, TokenInfo } from '../types'
 import type { Queryable, TokenDb } from './transaction'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createError } from 'h3'
@@ -86,8 +86,29 @@ export const userStamp = (user: Record<string, unknown>): string | null => {
 }
 
 /** Whether the token was issued for this user row (and not a deleted user with the same id) */
-export const issuedFor = (row: TokenRow, user: Record<string, unknown>) =>
+export const issuedFor = (row: Pick<TokenRow, 'userCreatedAt'>, user: Record<string, unknown>) =>
   row.userCreatedAt === null || row.userCreatedAt === userStamp(user)
+
+/** The access tokens issued for the user, the newest first, also the expired ones */
+export async function findUserTokens(db: Queryable, userId: string): Promise<TokenInfo[]> {
+  const { tokenTable } = useAuthOptions()
+  const user = await findUser(db, userId)
+  if (!user)
+    return []
+  const { rows } = await db.sql`SELECT * FROM {${tokenTable}} WHERE user_id = ${userId} AND type = 'access' ORDER BY id DESC`
+  return (rows ?? [])
+    .filter(row => issuedFor({
+      userCreatedAt: toStringOrNull(row.user_created_at),
+    }, user))
+    .map(row => ({
+      id: Number(row.id),
+      name: String(row.name),
+      abilities: parseAbilities(row.abilities),
+      lastUsedAt: toDate(toNumberOrNull(row.last_used_at)),
+      expiresAt: toDate(toNumberOrNull(row.expires_at)),
+      createdAt: new Date(Number(row.created_at) * 1000),
+    }))
+}
 
 export async function findToken(db: Queryable, plainToken: string, type: TokenType): Promise<TokenRow | undefined> {
   const { tokenTable } = useAuthOptions()
@@ -170,14 +191,14 @@ export const rotateRefreshToken = (db: TokenDb, row: TokenRow): Promise<IssuedTo
     return issueTokens(tx, row.userId, { name: row.name, abilities: row.abilities }, row.pairId ?? undefined)
   })
 
-/** Delete a token and every other token of the same login (also those issued by refreshing it) */
-export async function deleteTokenPair(db: TokenDb, tokenId: number): Promise<void> {
+/** Delete a token and every other token of the same login (also those issued by refreshing it). `false` if there is no such token. */
+export async function deleteTokenPair(db: TokenDb, tokenId: number): Promise<boolean> {
   const { tokenTable } = useAuthOptions()
   // Before the transaction: its lock needs the user id
   const { rows } = await db.sql`SELECT * FROM {${tokenTable}} WHERE id = ${tokenId} LIMIT 1`
   const row = rows?.[0]
   if (!row)
-    return
+    return false
   const userId = String(row.user_id)
   await db.transaction(userId, async (tx) => {
     if (row.pair_id) {
@@ -187,6 +208,7 @@ export async function deleteTokenPair(db: TokenDb, tokenId: number): Promise<voi
     }
     await tx.sql`DELETE FROM {${tokenTable}} WHERE id = ${tokenId}`
   })
+  return true
 }
 
 /** Delete every token of a user */

@@ -186,6 +186,73 @@ describe('tokens', async () => {
     })
   })
 
+  describe('listing and revoking single tokens', () => {
+    const list = async (userId: number) => (await request('POST', '/api/list-tokens', {
+      body: { userId },
+    })).body as Record<string, unknown>[]
+    const revoke = async (id: unknown) => (await request('POST', '/api/revoke-one', {
+      body: { id },
+    })).body
+
+    it('lists the access tokens of the user without their hashes', async () => {
+      await db.sql`INSERT INTO users (id, name) VALUES (30, 'Rupa')`
+      expect(await list(30)).toEqual([])
+      const { body: first } = await login({ userId: 30, name: 'Laptop', expiresIn: 0 })
+      await login({
+        userId: 30,
+        name: 'Agent',
+        abilities: ['read'],
+      })
+      await request('GET', '/api/me', withToken(first.token))
+
+      const tokens = await list(30)
+      expect(tokens.map(({ name, abilities }) => ({ name, abilities }))).toEqual([
+        {
+          name: 'Agent',
+          abilities: ['read'],
+        },
+        {
+          name: 'Laptop',
+          abilities: ['read', 'write'],
+        },
+      ])
+      expect(Object.keys(tokens[0]!).sort()).toEqual([
+        'abilities',
+        'createdAt',
+        'expiresAt',
+        'id',
+        'lastUsedAt',
+        'name',
+      ])
+      expect(tokens[0]!.lastUsedAt).toBeNull()
+      expect(tokens[1]!.expiresAt).toBeNull()
+      for (const time of [tokens[1]!.lastUsedAt, tokens[1]!.createdAt])
+        expect(Math.abs(new Date(String(time)).getTime() - Date.now())).toBeLessThan(60_000)
+    })
+
+    it('does not list the tokens of a deleted user with the same id', async () => {
+      await db.sql`INSERT INTO users (id, name, created_at) VALUES (31, 'Deleted', '2026-01-01 10:00:00')`
+      await login({ userId: 31 })
+      expect(await list(31)).toHaveLength(1)
+      await db.sql`UPDATE users SET created_at = '2026-02-01 10:00:00' WHERE id = 31`
+      expect(await list(31)).toEqual([])
+    })
+
+    it('revokes one token with its refresh token and keeps the others', async () => {
+      await db.sql`INSERT INTO users (id, name) VALUES (32, 'Sanatana')`
+      const { body: kept } = await login({ userId: 32, name: 'Kept' })
+      const { body: revoked } = await login({ userId: 32, name: 'Revoked' })
+      const { id } = (await list(32)).find(({ name }) => name === 'Revoked')!
+
+      expect(await revoke(id)).toEqual({ revoked: true })
+      expect((await request('GET', '/api/me', withToken(revoked.token))).status).toBe(401)
+      expect((await refresh(revoked.refreshToken)).status).toBe(401)
+      expect((await request('GET', '/api/me', withToken(kept.token))).status).toBe(200)
+      expect((await list(32)).map(({ name }) => name)).toEqual(['Kept'])
+      expect(await revoke(id)).toEqual({ revoked: false })
+    })
+  })
+
   describe('revoking legacy tokens', () => {
     const status = async (token: string) => (await request('GET', '/api/me', withToken(token))).status
 

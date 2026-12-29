@@ -21,6 +21,18 @@ export interface IssuedTokens {
   abilities: string[]
 }
 
+/** A token as `listTokens` returns it, without its hash */
+export interface TokenInfo {
+  /** For `revokeTokenById` */
+  id: number
+  name: string
+  abilities: string[]
+  /** Updated at most once a minute, `null` if never used */
+  lastUsedAt: Date | null
+  expiresAt: Date | null
+  createdAt: Date
+}
+
 export interface CreateTokenOptions {
   /** Label for the token, e.g. the device name. Default: `'default'` */
   name?: string

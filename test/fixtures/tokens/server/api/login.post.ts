@@ -2,6 +2,7 @@
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const tokens = await createToken(body.userId, {
+    name: body.name,
     abilities: body.abilities,
     expiresIn: body.expiresIn,
     refresh: body.refresh,

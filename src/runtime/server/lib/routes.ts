@@ -14,6 +14,11 @@ const routePatternToRegex = (routePattern: string) => new RegExp(
   `^${routePattern.split(/\[[^\]]+\]/).map(escapeRegex).join('[^/]+')}$`,
 )
 
+// The same, but a `[...param]` matches any number of segments, also none
+const catchAllPatternToRegex = (routePattern: string) => new RegExp(
+  `^${routePattern.split(/\/\[\.{3}[^\]]*\]/).map(part => part.split(/\[[^\]]+\]/).map(escapeRegex).join('[^/]+')).join('(?:/.*)?')}/?$`,
+)
+
 // `/api/orders/[id]` -> `/api/orders/:id`, as Nitro turns file names into routes
 const toNitroRoute = (routePattern: string) => routePattern
   .replace(/\[\.{3}([^\]]*)\]/g, (_, name) => name
@@ -37,12 +42,8 @@ const namesRoute = (routePattern: string, route: string) =>
 let routeFinder: Router | undefined
 const routeMethods = new Map<string, Set<string>>()
 
-/**
- * The route that handles the request itself, e.g. `/api/orders/:id`. `undefined` if the route
- * the path belongs to does not handle the method: the router then falls back to another
- * route, but which one can depend on earlier requests, so it cannot be predicted safely.
- */
-const findRoute = async (method: string, path: string): Promise<string | undefined> => {
+/** The route the path belongs to, e.g. `/api/orders/:id`, whether it handles the method or not */
+const findRouteOfPath = async (path: string): Promise<string | undefined> => {
   if (!routeFinder) {
     // A copy of Nitro's router that ignores methods, so it never falls back
     const finder = createRouter()
@@ -58,7 +59,16 @@ const findRoute = async (method: string, path: string): Promise<string | undefin
     }
     routeFinder = finder
   }
-  const route = await routeFinder.handler({ method, path, context: {} } as H3Event) as string | undefined
+  return await routeFinder.handler({ method: 'GET', path, context: {} } as H3Event) as string | undefined
+}
+
+/**
+ * The route that handles the request itself. `undefined` if the route the path belongs to
+ * does not handle the method: the router then falls back to another route, but which one
+ * can depend on earlier requests, so it cannot be predicted safely.
+ */
+const findRoute = async (method: string, path: string): Promise<string | undefined> => {
+  const route = await findRouteOfPath(path)
   const methods = route === undefined
     ? undefined
     : routeMethods.get(route)
@@ -83,4 +93,31 @@ export const isNoAuthRoute = async (noAuthRoutes: string[], method: string, path
   // router prefers. Only exempt the request if it is served by the route the entry names.
   const route = await findRoute(method, path)
   return route !== undefined && matching.some(routePattern => namesRoute(routePattern, route))
+}
+
+let unknownEntriesShown = false
+
+/** Whether `authRoutes` limits the token check to other routes than the one of this request */
+export const isOutsideAuthRoutes = async (authRoutes: string[], method: string, path: string) => {
+  if (!authRoutes.length)
+    return false
+
+  const route = await findRouteOfPath(path)
+  // A typo must not leave the route it was meant for open: without a route for every entry, check all
+  const unknown = authRoutes.filter(entry => ![
+    ...routeMethods.keys(),
+  ].some(known => namesRoute(entry, known)))
+  if (unknown.length) {
+    if (!unknownEntriesShown) {
+      unknownEntriesShown = true
+      console.error(`[nuxt-token-authentication] No server route for these \`authRoutes\`: ${unknown.map(entry => `"${entry}"`).join(', ')}. Every /api route needs a token until this is fixed. Write the path without a method, e.g. "/api/orders/[id]".`)
+    }
+    return false
+  }
+
+  if (route !== undefined && authRoutes.some(entry => namesRoute(entry, route)))
+    return false
+  // The router may fall back to a listed route when the path's own route does not handle the method
+  return await findRoute(method, path) !== undefined
+    || !authRoutes.some(entry => catchAllPatternToRegex(entry).test(path))
 }

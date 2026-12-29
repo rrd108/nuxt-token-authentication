@@ -1,11 +1,11 @@
 import type { H3Event } from 'h3'
 import type { UpgradeRequest } from '../lib/upgrade'
-import type { CreateTokenOptions, IssuedTokens } from '../types'
+import type { CreateTokenOptions, IssuedTokens, TokenInfo } from '../types'
 import { createError } from 'h3'
 import { authenticate } from '../lib/authenticate'
 import { now, resetDbOnConnectionError, useAuthOptions, useDb } from '../lib/db'
 import { removeSessionCookie, writeSessionCookie } from '../lib/session'
-import { clearLegacyToken, deleteTokenPair, deleteUserTokens, findToken, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
+import { clearLegacyToken, deleteTokenPair, deleteUserTokens, findToken, findUserTokens, isExpired, isPlausibleToken, issueTokens, rotateRefreshToken, tokenCan } from '../lib/tokens'
 import { toRejection, toUpgradeEvent } from '../lib/upgrade'
 
 const withDb = async <T>(fn: (db: Awaited<ReturnType<typeof useDb>>) => Promise<T>): Promise<T> => {
@@ -75,6 +75,18 @@ export const revokeAllTokens = async (userId: string | number): Promise<void> =>
     await deleteUserTokens(db, String(userId))
   })
 }
+
+/**
+ * Revoke one token by its id (see `listTokens`) together with its refresh token.
+ * Does not check whose token it is: do that before calling it with an id from a request.
+ * Returns `false` if there is no such token.
+ */
+export const revokeTokenById = (tokenId: number): Promise<boolean> =>
+  withDb(db => deleteTokenPair(db, tokenId))
+
+/** The access tokens of a user, the newest first, without their hashes. Legacy tokens are not included. */
+export const listTokens = (userId: string | number): Promise<TokenInfo[]> =>
+  withDb(db => findUserTokens(db, String(userId)))
 
 /** Delete all expired tokens. Run it from a scheduled task if you have many users. */
 export const pruneExpiredTokens = async (): Promise<void> => {
