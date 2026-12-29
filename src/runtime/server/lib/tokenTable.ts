@@ -1,12 +1,12 @@
-import type { Database } from 'db0'
+import type { Queryable } from './transaction'
 
 export type Dialect = 'sqlite' | 'mysql' | 'postgresql'
 
-const hasPairId = (db: Database, table: string) =>
+const hasPairId = (db: Queryable, table: string) =>
   db.sql`SELECT pair_id FROM {${table}} LIMIT 1`.then(() => true, () => false)
 
 /** Tables created by 2.0.0 and 2.0.1 have no `pair_id` column. Their rows keep `NULL` in it. */
-async function ensurePairId(db: Database, table: string, dialect: Dialect) {
+async function ensurePairId(db: Queryable, table: string, dialect: Dialect) {
   if (await hasPairId(db, table))
     return
   const type = dialect === 'sqlite'
@@ -23,7 +23,7 @@ async function ensurePairId(db: Database, table: string, dialect: Dialect) {
   }
 }
 
-async function createTokenTable(db: Database, table: string, dialect: Dialect) {
+async function createTokenTable(db: Queryable, table: string, dialect: Dialect) {
   const index = `${table}_user_id`
 
   if (dialect === 'mysql') {
@@ -85,7 +85,7 @@ async function createTokenTable(db: Database, table: string, dialect: Dialect) {
  * Tokens are stored as SHA-256 hashes, never in plain text.
  * Timestamps are unix epoch seconds, so comparisons work the same on every database.
  */
-export async function ensureTokenTable(db: Database, table: string, dialect: Dialect = 'sqlite') {
+export async function ensureTokenTable(db: Queryable, table: string, dialect: Dialect = 'sqlite') {
   await createTokenTable(db, table, dialect)
   await ensurePairId(db, table, dialect)
 }

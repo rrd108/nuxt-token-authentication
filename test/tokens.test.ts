@@ -443,6 +443,39 @@ describe('tokens', async () => {
       expect((await refresh(tokens.refreshToken)).status).toBe(200)
     }, 15_000)
 
+    it('adds the missing column later when the database was locked on the first try', async () => {
+      await db.sql`ALTER TABLE personal_access_tokens RENAME TO tokens_original`
+      try {
+        // As 2.0.1 created it, without `pair_id`
+        await db.sql`CREATE TABLE personal_access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
+          user_created_at TEXT, name TEXT NOT NULL, token TEXT NOT NULL UNIQUE, type TEXT NOT NULL DEFAULT 'access',
+          abilities TEXT NOT NULL, last_used_at INTEGER, expires_at INTEGER, created_at INTEGER NOT NULL)`
+        // Lose the connection, so the next request connects and upgrades the table
+        await instance({ message: 'read ECONNRESET', code: 'ECONNRESET' })
+        await request('GET', '/api/me', withToken('some-unknown-token'))
+
+        await db.sql`BEGIN IMMEDIATE`
+        let before: number
+        try {
+          before = await instance()
+        }
+        finally {
+          await db.sql`ROLLBACK`
+        }
+        await expect.poll(async () => (await request('POST', '/api/login', {
+          body: { userId: 1 },
+        })).status, {
+          timeout: 15_000,
+          interval: 500,
+        }).toBe(200)
+        expect(await instance()).toBe(before)
+      }
+      finally {
+        await db.sql`DROP TABLE IF EXISTS personal_access_tokens`
+        await db.sql`ALTER TABLE tokens_original RENAME TO personal_access_tokens`
+      }
+    }, 40_000)
+
     it.each([
       [
         'the middleware',

@@ -11,6 +11,8 @@ export interface TokenDb extends Queryable {
    * Use only the passed `tx` inside `fn`: queries on the `TokenDb` wait for it to finish.
    */
   transaction: <T>(userId: string, fn: (tx: Queryable) => Promise<T>) => Promise<T>
+  /** Run `fn` between transactions, with other queries waiting for it. Use only the passed `db` inside it. */
+  exclusive: <T>(fn: (db: Queryable) => Promise<T>) => Promise<T>
   dispose: () => Promise<void>
 }
 
@@ -67,16 +69,19 @@ export function withTransactions(db: Database, table: string): TokenDb {
     }
   }
 
+  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+    const result = idle.then(task)
+    idle = result.catch(() => {})
+    return result
+  }
+
   return {
     sql: async (strings, ...values) => {
       await idle
       return db.sql(strings, ...values)
     },
-    transaction: (userId, fn) => {
-      const result = idle.then(() => run(userId, fn))
-      idle = result.catch(() => {})
-      return result
-    },
+    transaction: (userId, fn) => enqueue(() => run(userId, fn)),
+    exclusive: fn => enqueue(() => fn(db)),
     dispose: () => db.dispose(),
   }
 }
