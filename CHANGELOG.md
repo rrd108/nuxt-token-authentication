@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.1.1
+
+[compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.1.0...v2.1.1)
+
+### 🩹 Fixes
+
+- Require a token when the router falls back to a noAuthRoutes route ([7129beb](https://github.com/rrd108/nuxt-token-authentication/commit/7129beb))
+- Retry the token table upgrade after a temporary failure ([22ecc0f](https://github.com/rrd108/nuxt-token-authentication/commit/22ecc0f))
+- Wait at most 5 seconds for a database lock ([949b5fa](https://github.com/rrd108/nuxt-token-authentication/commit/949b5fa))
+
+### ❤️ Contributors
+
+- Rrd108 ([@rrd108](https://github.com/rrd108))
+
 ## v2.1.0
 
 [compare changes](https://github.com/rrd108/nuxt-token-authentication/compare/v2.0.1...v2.1.0)
